@@ -83,6 +83,7 @@ sealed interface NotesFilter {
     data object All : NotesFilter
     data object Pinned : NotesFilter
     data object Trash : NotesFilter
+    data object Archive : NotesFilter
     data class Folder(val folderId: String, val folderName: String) : NotesFilter
     /** Notas con la etiqueta [tag] (o una subetiqueta suya), ver [Tags]. */
     data class Tag(val tag: String) : NotesFilter
@@ -201,6 +202,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
     )
 
+    /** Notas activas que se ven en las listas (sin las archivadas). */
+    val visibleNotes = allActiveNotes.map { notes -> notes.filter { !it.isArchived } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val trashNotes = noteDao.getTrashNotesFlow().stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
     )
@@ -235,7 +240,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /** Todas las etiquetas de las notas activas, con su recuento. */
-    val allTags: StateFlow<List<TagCount>> = allActiveNotes
+    val allTags: StateFlow<List<TagCount>> = visibleNotes
         .map { notes ->
             val counts = HashMap<String, Pair<String, Int>>()
             for (note in notes) for (tag in Tags.extract(note.content)) {
@@ -255,12 +260,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         searchIndex
     ) { (activeNotes, trashList), filter, query, sortOrder, index ->
         fun entry(note: NoteEntity) = index[note.id] ?: searchEntry(note)
+        val visible = activeNotes.filter { !it.isArchived }
         val filtered = when (filter) {
-            is NotesFilter.All -> activeNotes
-            is NotesFilter.Pinned -> activeNotes.filter { it.isPinned }
+            is NotesFilter.All -> visible
+            is NotesFilter.Archive -> activeNotes.filter { it.isArchived }
+            is NotesFilter.Pinned -> visible.filter { it.isPinned }
             is NotesFilter.Trash -> trashList
-            is NotesFilter.Folder -> activeNotes.filter { it.folderId == filter.folderId }
-            is NotesFilter.Tag -> activeNotes.filter { Tags.matches(entry(it).tagKeys, filter.tag) }
+            is NotesFilter.Folder -> visible.filter { it.folderId == filter.folderId }
+            is NotesFilter.Tag -> visible.filter { Tags.matches(entry(it).tagKeys, filter.tag) }
         }
         val parsed = SearchQuery.parse(query)
         val matching = if (parsed.isEmpty) filtered else filtered.filter { note ->
@@ -271,10 +278,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         else matching.sortedWith(compareByDescending<NoteEntity> { it.isPinned }.then(sortOrder.comparator()))
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val totalActiveNotesCount = allActiveNotes.map { it.size }
+    val totalActiveNotesCount = visibleNotes.map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val pinnedNotesCount = allActiveNotes.map { notes -> notes.count { it.isPinned } }
+    val archivedNotesCount = allActiveNotes.map { notes -> notes.count { it.isArchived } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val pinnedNotesCount = visibleNotes.map { notes -> notes.count { it.isPinned } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val trashNotesCount = trashNotes.map { it.size }
@@ -1148,6 +1158,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setNotesPinned(ids: Collection<String>, pinned: Boolean) = bulkUpdate { noteDao.setPinnedMany(ids.toList(), pinned) }
+
+    /** Archiva o desarchiva notas (con aviso para la interfaz). */
+    fun setNotesArchived(ids: Collection<String>, archived: Boolean) {
+        if (ids.isEmpty()) return
+        bulkUpdate { noteDao.setArchived(ids.toList(), archived) }
+        _events.trySend(UiEvent.Message(quantity(if (archived) R.plurals.notes_archived else R.plurals.notes_unarchived, ids.size)))
+    }
 
     fun setNotesColor(ids: Collection<String>, color: NoteColor) = bulkUpdate { noteDao.setColor(ids.toList(), color.key) }
 

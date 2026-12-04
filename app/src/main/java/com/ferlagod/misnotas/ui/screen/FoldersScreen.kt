@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.automirrored.rounded.Note
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -135,6 +136,7 @@ fun FoldersScreen(
     notes: List<NoteEntity>,
     totalNotesCount: Int,
     pinnedNotesCount: Int,
+    archivedNotesCount: Int = 0,
     trashNotesCount: Int,
     tags: List<TagCount>,
     syncState: SyncState,
@@ -309,6 +311,14 @@ fun FoldersScreen(
                                 iconTint = AccentOrange,
                                 count = pinnedNotesCount,
                                 onClick = { onSelectFilter(NotesFilter.Pinned) }
+                            )
+                            RowDivider(start = 62.dp)
+                            QuickAccessRow(
+                                title = stringResource(R.string.archive),
+                                icon = Icons.Rounded.Archive,
+                                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                count = archivedNotesCount,
+                                onClick = { onSelectFilter(NotesFilter.Archive) }
                             )
                             RowDivider(start = 62.dp)
                             QuickAccessRow(

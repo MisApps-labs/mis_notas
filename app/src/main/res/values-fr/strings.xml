@@ -406,7 +406,7 @@
     <string name="templates_folder">Dossier des modèles</string>
     <string name="templates_folder_none">Aucun</string>
     <string name="templates_folder_desc">Ses notes sont proposées dans « Utiliser un modèle ». {{date}} et {{time}} sont remplacés à l’usage.</string>
-    <string name="import_archived">Archives</string>
+    <string name="archive">Archives</string>
     <string name="import_encrypted">Cette sauvegarde est chiffrée. Exportez-la sans chiffrement depuis l’autre app et réessayez.</string>
     <string name="err_vault_upgraded">Un autre appareil a mis à jour le chiffrement. Saisissez à nouveau votre mot de passe principal.</string>
     <string name="err_bad_recovery">Cette clé de récupération n’est pas valide pour ce compte</string>
@@ -469,4 +469,18 @@
     <string name="find_replace">Remplacer</string>
     <string name="find_replace_with">Remplacer par</string>
     <string name="find_replace_all">Tout</string>
+    <plurals name="notes_archived">
+        <item quantity="one">%d note archivée</item>
+        <item quantity="other">%d notes archivées</item>
+        <item quantity="many">%d notes archivées</item>
+    </plurals>
+    <plurals name="notes_unarchived">
+        <item quantity="one">%d note sortie des archives</item>
+        <item quantity="other">%d notes sorties des archives</item>
+        <item quantity="many">%d notes sorties des archives</item>
+    </plurals>
+    <string name="archive_action">Archiver</string>
+    <string name="unarchive_action">Désarchiver</string>
+    <string name="no_archived_title">Aucune note archivée</string>
+    <string name="no_archived_message">Archivez les notes que vous voulez garder sans les voir.</string>
 </resources>

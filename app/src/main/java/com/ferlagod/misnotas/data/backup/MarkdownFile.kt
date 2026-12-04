@@ -12,6 +12,7 @@ data class ParsedMarkdownNote(
     val title: String,
     val content: String,
     val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
     val color: String? = null,
     val updatedAt: Long? = null
 )
@@ -36,10 +37,11 @@ object MarkdownFile {
     /** Marca de orden de bytes que algunos editores añaden al principio de los ficheros UTF-8. */
     private val BOM = 0xFEFF.toChar().toString()
 
-    fun write(title: String, content: String, isPinned: Boolean, color: String, updatedAt: Long): String = buildString {
+    fun write(title: String, content: String, isPinned: Boolean, color: String, updatedAt: Long, isArchived: Boolean = false): String = buildString {
         append("---\n")
         append("title: ").append(quote(title)).append('\n')
         if (isPinned) append("pinned: true\n")
+        if (isArchived) append("archived: true\n")
         if (color != "DEFAULT") append("color: ").append(color).append('\n')
         append("updated: ").append(Instant.ofEpochMilli(updatedAt)).append('\n')
         append("---\n\n")
@@ -70,6 +72,7 @@ object MarkdownFile {
             title = fields["title"]?.let(::unquote)?.takeIf { it.isNotBlank() } ?: fallbackTitle,
             content = body,
             isPinned = fields["pinned"].equals("true", ignoreCase = true),
+            isArchived = fields["archived"].equals("true", ignoreCase = true),
             color = fields["color"]?.let(::unquote)?.uppercase()?.takeIf { it.isNotBlank() },
             updatedAt = fields["updated"]?.let(::unquote)?.let { parseInstant(it) }
         )

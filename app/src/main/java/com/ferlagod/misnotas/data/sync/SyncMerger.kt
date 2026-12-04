@@ -157,6 +157,7 @@ object SyncMerger {
             folderId = newer.folderId,
             color = newer.color,
             isPinned = newer.isPinned,
+            isArchived = newer.isArchived,
             isDeleted = newer.isDeleted,
             updatedAt = maxOf(local.updatedAt, remote.updatedAt)
         )
@@ -280,6 +281,7 @@ object SyncMerger {
             a.folderId == b.folderId &&
             a.color == b.color &&
             a.isPinned == b.isPinned &&
+            a.isArchived == b.isArchived &&
             a.isDeleted == b.isDeleted
 
     private fun asConflictCopy(note: NoteEntity, id: String, suffix: String, untitled: String) =

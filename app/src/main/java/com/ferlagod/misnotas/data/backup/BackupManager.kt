@@ -190,7 +190,7 @@ class BackupManager(context: Context) {
                 }
 
                 zip.putNextEntry(ZipEntry(path).apply { time = note.updatedAt })
-                zip.write(MarkdownFile.write(note.title, body, note.isPinned, note.color, note.updatedAt).toByteArray(Charsets.UTF_8))
+                zip.write(MarkdownFile.write(note.title, body, note.isPinned, note.color, note.updatedAt, note.isArchived).toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
         }
@@ -301,6 +301,7 @@ class BackupManager(context: Context) {
                         title = note.title.trim(),
                         content = content.trimEnd(),
                         isPinned = note.pinned,
+                        isArchived = note.archived,
                         isDeleted = note.trashed,
                         color = NoteColor.fromKey(note.color ?: NoteColor.DEFAULT.key).key,
                         updatedAt = note.updatedAt ?: System.currentTimeMillis(),
@@ -332,10 +333,8 @@ class BackupManager(context: Context) {
                     entries[path] = file
                 }
             }
-            val archived = com.ferlagod.misnotas.util.LanguageManager.localizedContext(appContext)
-                .getString(com.ferlagod.misnotas.R.string.import_archived)
             if (ForeignImport.isKeepTakeout(entries.keys)) {
-                return ImportResult(insertImported(ForeignImport.parseKeep(entries, archived)), 0)
+                return ImportResult(insertImported(ForeignImport.parseKeep(entries)), 0)
             }
             entries.entries.firstOrNull { it.key.endsWith("notes.json", ignoreCase = true) }?.let { (_, file) ->
                 val json = runCatching { org.json.JSONObject(file.readText()) }.getOrNull()
@@ -474,6 +473,7 @@ class BackupManager(context: Context) {
                     title = parsed.title.trim(),
                     content = parsed.content,
                     isPinned = parsed.isPinned,
+                    isArchived = parsed.isArchived,
                     color = NoteColor.fromKey(parsed.color).key,
                     updatedAt = parsed.updatedAt ?: System.currentTimeMillis(),
                     syncStatus = SyncStatus.PENDING_UPLOAD

@@ -51,6 +51,9 @@ interface NoteDao {
     @Query("UPDATE notes SET isPinned = :isPinned, updatedAt = :updatedAt, syncStatus = 'PENDING_UPLOAD' WHERE id IN (:ids) AND isPinned != :isPinned AND syncStatus != 'PENDING_DELETE'")
     suspend fun setPinnedMany(ids: List<String>, isPinned: Boolean, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE notes SET isArchived = :archived, updatedAt = :updatedAt, syncStatus = 'PENDING_UPLOAD' WHERE id IN (:ids) AND isArchived != :archived AND syncStatus != 'PENDING_DELETE'")
+    suspend fun setArchived(ids: List<String>, archived: Boolean, updatedAt: Long = System.currentTimeMillis())
+
     @Query("UPDATE notes SET color = :color, updatedAt = :updatedAt, syncStatus = 'PENDING_UPLOAD' WHERE id IN (:ids) AND color != :color AND syncStatus != 'PENDING_DELETE'")
     suspend fun setColor(ids: List<String>, color: String, updatedAt: Long = System.currentTimeMillis())
 
@@ -132,7 +135,7 @@ interface NoteDao {
     suspend fun resetSyncMetadata()
 
     /** Para el widget: fijadas primero y luego las más recientes. */
-    @Query("SELECT * FROM notes WHERE isDeleted = 0 AND syncStatus != 'PENDING_DELETE' ORDER BY isPinned DESC, updatedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM notes WHERE isDeleted = 0 AND isArchived = 0 AND syncStatus != 'PENDING_DELETE' ORDER BY isPinned DESC, updatedAt DESC LIMIT :limit")
     suspend fun getWidgetNotes(limit: Int): List<NoteEntity>
 
     /** Volver a subir todo (con su ETag, para sobrescribir): al cambiar la clave de cifrado. */

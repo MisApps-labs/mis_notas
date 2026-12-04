@@ -49,6 +49,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FindReplace
@@ -276,6 +278,8 @@ fun NoteEditorScreen(
     onBack: () -> Unit,
     onSaveNote: (id: String, title: String, content: String, folderId: String?, color: NoteColor, isPinned: Boolean, sync: Boolean, closing: Boolean) -> Unit,
     onDeleteNote: (String) -> Unit,
+    /** Archiva o desarchiva la nota. */
+    onSetArchived: (id: String, archived: Boolean) -> Unit = { _, _ -> },
     onDuplicateNote: suspend (String) -> String?,
     onOpenNote: (String) -> Unit,
     onAddImage: suspend (Uri) -> String,
@@ -899,6 +903,18 @@ fun NoteEditorScreen(
                                         showMenu = false
                                         persistChanges(sync = false)
                                         showHistory = true
+                                    }
+                                )
+                                val archived = liveNote?.isArchived ?: existingNote?.isArchived ?: false
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (archived) R.string.unarchive_action else R.string.archive_action)) },
+                                    leadingIcon = { Icon(if (archived) Icons.Rounded.Unarchive else Icons.Rounded.Archive, contentDescription = null) },
+                                    onClick = {
+                                        showMenu = false
+                                        persistChanges(sync = false)
+                                        onSetArchived(stableId, !archived)
+                                        // Al archivar, la nota sale de la vista actual: se cierra como en Keep.
+                                        if (!archived) close()
                                     }
                                 )
                                 HorizontalDivider()

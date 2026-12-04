@@ -31,7 +31,7 @@ class ForeignImportTest {
             "Takeout/Keep/Viejo.json" to file("""{"title":"Viejo","textContent":"hola","isArchived":true}"""),
             "Takeout/Keep/Labels.txt" to file("x")
         )
-        val notes = ForeignImport.parseKeep(entries, "Archivo").sortedBy { it.title }
+        val notes = ForeignImport.parseKeep(entries).sortedBy { it.title }
         assertEquals(2, notes.size)
         val compra = notes[0]
         assertEquals("- [x] pan\n- [ ] leche", compra.content)
@@ -39,7 +39,8 @@ class ForeignImportTest {
         assertEquals("BLUE", compra.color)
         assertEquals(1_700_000_000_000L, compra.updatedAt)
         assertEquals("#Casa-familiar", ForeignImport.withTags(compra.content, compra.tags).lines().last())
-        assertEquals(listOf("Google Keep", "Archivo"), notes[1].folderPath)
+        assertTrue(notes[1].archived)
+        assertEquals(listOf("Google Keep"), notes[1].folderPath)
     }
 
     @Test

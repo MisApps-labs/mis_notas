@@ -406,7 +406,7 @@
     <string name="templates_folder">Carpeta de plantillas</string>
     <string name="templates_folder_none">Ninguna</string>
     <string name="templates_folder_desc">Sus notas se ofrecen en «Usar plantilla». {{fecha}} y {{hora}} se sustituyen al usarlas.</string>
-    <string name="import_archived">Archivo</string>
+    <string name="archive">Archivo</string>
     <string name="import_encrypted">Esa copia está cifrada. Expórtala sin cifrar desde la otra app y vuelve a intentarlo.</string>
     <string name="err_vault_upgraded">Otro dispositivo ha actualizado el cifrado. Vuelve a escribir tu contraseña maestra.</string>
     <string name="err_bad_recovery">Esa clave de recuperación no es válida para esta cuenta</string>
@@ -469,4 +469,18 @@
     <string name="find_replace">Reemplazar</string>
     <string name="find_replace_with">Reemplazar por</string>
     <string name="find_replace_all">Todo</string>
+    <plurals name="notes_archived">
+        <item quantity="one">%d nota archivada</item>
+        <item quantity="other">%d notas archivadas</item>
+        <item quantity="many">%d notas archivadas</item>
+    </plurals>
+    <plurals name="notes_unarchived">
+        <item quantity="one">%d nota sacada del archivo</item>
+        <item quantity="other">%d notas sacadas del archivo</item>
+        <item quantity="many">%d notas sacadas del archivo</item>
+    </plurals>
+    <string name="archive_action">Archivar</string>
+    <string name="unarchive_action">Desarchivar</string>
+    <string name="no_archived_title">No hay notas archivadas</string>
+    <string name="no_archived_message">Archiva las notas que quieras quitar de la vista sin borrarlas.</string>
 </resources>

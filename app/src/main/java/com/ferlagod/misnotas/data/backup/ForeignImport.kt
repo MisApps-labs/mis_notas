@@ -43,6 +43,7 @@ object ForeignImport {
         val updatedAt: Long? = null,
         val pinned: Boolean = false,
         val trashed: Boolean = false,
+        val archived: Boolean = false,
         val color: String? = null,
         val folderPath: List<String> = emptyList(),
         val tags: List<String> = emptyList(),
@@ -69,7 +70,7 @@ object ForeignImport {
     fun isKeepTakeout(paths: Collection<String>): Boolean =
         paths.any { it.contains("Keep/", ignoreCase = true) && it.endsWith(".json", ignoreCase = true) }
 
-    fun parseKeep(entries: Map<String, File>, archivedFolder: String): List<ImportedNote> {
+    fun parseKeep(entries: Map<String, File>): List<ImportedNote> {
         val notes = mutableListOf<ImportedNote>()
         for ((path, file) in entries) {
             if (!path.contains("Keep/", ignoreCase = true) || !path.endsWith(".json", ignoreCase = true)) continue
@@ -114,7 +115,8 @@ object ForeignImport {
                 pinned = json.optBoolean("isPinned"),
                 trashed = json.optBoolean("isTrashed"),
                 color = keepColor(json.optString("color")),
-                folderPath = if (json.optBoolean("isArchived")) listOf("Google Keep", archivedFolder) else listOf("Google Keep"),
+                archived = json.optBoolean("isArchived"),
+                folderPath = listOf("Google Keep"),
                 tags = labels,
                 attachments = attachments
             )

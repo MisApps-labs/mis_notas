@@ -309,6 +309,8 @@ private fun AppNavigationHost(
     val allActiveNotes by viewModel.allActiveNotes.collectAsStateWithLifecycle()
     val totalCount by viewModel.totalActiveNotesCount.collectAsStateWithLifecycle()
     val pinnedCount by viewModel.pinnedNotesCount.collectAsStateWithLifecycle()
+    val archivedCount by viewModel.archivedNotesCount.collectAsStateWithLifecycle()
+    val visibleNotes by viewModel.visibleNotes.collectAsStateWithLifecycle()
     val trashNotesCount by viewModel.trashNotesCount.collectAsStateWithLifecycle()
     val foldersMap by viewModel.foldersMap.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
@@ -430,9 +432,10 @@ private fun AppNavigationHost(
             FoldersScreen(
                 isConfigured = isConfigured,
                 folders = folders,
-                notes = allActiveNotes,
+                notes = visibleNotes,
                 totalNotesCount = totalCount,
                 pinnedNotesCount = pinnedCount,
+                archivedNotesCount = archivedCount,
                 trashNotesCount = trashNotesCount,
                 tags = allTags,
                 syncState = syncState,
@@ -558,6 +561,7 @@ private fun AppNavigationHost(
                                 onSearchQueryChange = viewModel::setSearchQuery,
                                 onToggleLayout = viewModel::toggleLayoutMode,
                                 onSortOrderChange = viewModel::setSortOrder,
+                                onSetArchived = viewModel::setNotesArchived,
                                 onBack = { navController.popBackStack() },
                                 onOpenNote = { noteId ->
                                     if (twoPane) {
@@ -741,6 +745,7 @@ private fun EditorHost(
             viewModel.saveNote(id, title, content, folder, color, isPinned, sync, closing)
         },
         onDeleteNote = viewModel::deleteNote,
+        onSetArchived = { id, archived -> viewModel.setNotesArchived(listOf(id), archived) },
         onDuplicateNote = viewModel::duplicateNote,
         onOpenNote = onOpenNote,
         onAddImage = viewModel::addImageAttachment,

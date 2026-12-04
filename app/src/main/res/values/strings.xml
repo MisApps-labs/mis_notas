@@ -393,7 +393,7 @@
     <string name="templates_folder">Templates folder</string>
     <string name="templates_folder_none">None</string>
     <string name="templates_folder_desc">Its notes are offered in “Use template”. {{date}} and {{time}} are replaced when used.</string>
-    <string name="import_archived">Archive</string>
+    <string name="archive">Archive</string>
     <string name="import_encrypted">That backup is encrypted. Export it unencrypted from the other app and try again.</string>
     <string name="err_vault_upgraded">Another device upgraded the encryption. Enter your master password again.</string>
     <string name="err_bad_recovery">That recovery key isn’t valid for this account</string>
@@ -455,4 +455,16 @@
     <string name="find_replace">Replace</string>
     <string name="find_replace_with">Replace with</string>
     <string name="find_replace_all">All</string>
+    <plurals name="notes_archived">
+        <item quantity="one">%d note archived</item>
+        <item quantity="other">%d notes archived</item>
+    </plurals>
+    <plurals name="notes_unarchived">
+        <item quantity="one">%d note restored from the archive</item>
+        <item quantity="other">%d notes restored from the archive</item>
+    </plurals>
+    <string name="archive_action">Archive</string>
+    <string name="unarchive_action">Unarchive</string>
+    <string name="no_archived_title">Nothing archived</string>
+    <string name="no_archived_message">Archive notes you want to keep out of sight without deleting them.</string>
 </resources>

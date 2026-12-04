@@ -406,7 +406,7 @@
     <string name="templates_folder">Cartella dei modelli</string>
     <string name="templates_folder_none">Nessuna</string>
     <string name="templates_folder_desc">Le sue note sono proposte in «Usa modello». {{date}} e {{time}} vengono sostituiti all’uso.</string>
-    <string name="import_archived">Archivio</string>
+    <string name="archive">Archivio</string>
     <string name="import_encrypted">Questo backup è cifrato. Esportalo senza cifratura dall’altra app e riprova.</string>
     <string name="err_vault_upgraded">Un altro dispositivo ha aggiornato la cifratura. Inserisci di nuovo la password principale.</string>
     <string name="err_bad_recovery">Questa chiave di recupero non è valida per questo account</string>
@@ -469,4 +469,18 @@
     <string name="find_replace">Sostituisci</string>
     <string name="find_replace_with">Sostituisci con</string>
     <string name="find_replace_all">Tutto</string>
+    <plurals name="notes_archived">
+        <item quantity="one">%d nota archiviata</item>
+        <item quantity="other">%d note archiviate</item>
+        <item quantity="many">%d note archiviate</item>
+    </plurals>
+    <plurals name="notes_unarchived">
+        <item quantity="one">%d nota tolta dall’archivio</item>
+        <item quantity="other">%d note tolte dall’archivio</item>
+        <item quantity="many">%d note tolte dall’archivio</item>
+    </plurals>
+    <string name="archive_action">Archivia</string>
+    <string name="unarchive_action">Togli dall’archivio</string>
+    <string name="no_archived_title">Nessuna nota archiviata</string>
+    <string name="no_archived_message">Archivia le note che vuoi togliere di vista senza eliminarle.</string>
 </resources>

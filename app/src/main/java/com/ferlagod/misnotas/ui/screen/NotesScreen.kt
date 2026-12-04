@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -141,6 +143,7 @@ class NotesActions(
     val onSearchQueryChange: (String) -> Unit,
     val onToggleLayout: () -> Unit,
     val onSortOrderChange: (SortOrder) -> Unit,
+    val onSetArchived: (Collection<String>, Boolean) -> Unit,
     val onBack: () -> Unit,
     val onOpenNote: (noteId: String?) -> Unit,
     val onTogglePin: (NoteEntity) -> Unit,
@@ -199,6 +202,7 @@ fun NotesScreen(
         is NotesFilter.All -> stringResource(R.string.all_notes)
         is NotesFilter.Pinned -> stringResource(R.string.pinned)
         is NotesFilter.Trash -> stringResource(R.string.trash)
+        is NotesFilter.Archive -> stringResource(R.string.archive)
         // El nombre se toma de la carpeta actual por si se ha renombrado o sincronizado.
         is NotesFilter.Folder -> foldersMap[currentFilter.folderId]?.name ?: currentFilter.folderName
         is NotesFilter.Tag -> "#" + currentFilter.tag
@@ -240,6 +244,11 @@ fun NotesScreen(
                             },
                             onColor = { showColorDialog = true },
                             onMove = { showMoveDialog = true },
+                            isArchiveView = currentFilter is NotesFilter.Archive,
+                            onArchive = { archived ->
+                                actions.onSetArchived(selectedIds, archived)
+                                selectedIds = emptySet()
+                            },
                             onTrash = {
                                 actions.onTrash(selectedIds)
                                 selectedIds = emptySet()
@@ -355,6 +364,11 @@ fun NotesScreen(
                     isTrashView -> EmptyState(
                         icon = Icons.Rounded.DeleteOutline,
                         title = stringResource(R.string.trash_empty)
+                    )
+                    currentFilter is NotesFilter.Archive -> EmptyState(
+                        icon = Icons.Rounded.Archive,
+                        title = stringResource(R.string.no_archived_title),
+                        message = stringResource(R.string.no_archived_message)
                     )
                     currentFilter is NotesFilter.Pinned -> EmptyState(
                         icon = Icons.Rounded.PushPin,
@@ -535,7 +549,9 @@ private fun SelectionBar(
     onMove: () -> Unit,
     onTrash: () -> Unit,
     onRestore: () -> Unit,
-    onDeleteForever: () -> Unit
+    onDeleteForever: () -> Unit,
+    isArchiveView: Boolean = false,
+    onArchive: (Boolean) -> Unit = {}
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) {
@@ -571,6 +587,12 @@ private fun SelectionBar(
             }
             IconButton(onClick = onMove) {
                 Icon(Icons.AutoMirrored.Rounded.DriveFileMove, contentDescription = stringResource(R.string.move_to_folder))
+            }
+            IconButton(onClick = { onArchive(!isArchiveView) }) {
+                Icon(
+                    if (isArchiveView) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                    contentDescription = stringResource(if (isArchiveView) R.string.unarchive_action else R.string.archive_action)
+                )
             }
             IconButton(onClick = onTrash) {
                 Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.move_to_trash), tint = AccentRed)
