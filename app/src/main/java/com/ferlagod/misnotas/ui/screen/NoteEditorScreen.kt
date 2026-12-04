@@ -108,6 +108,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -128,6 +129,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -353,6 +355,9 @@ fun NoteEditorScreen(
     val bodyFocus = remember { FocusRequester() }
     val bodyBringIntoView = remember { BringIntoViewRequester() }
     val editorScroll = rememberScrollState()
+    /** Posición del cuerpo dentro del contenido desplazable (debajo del título y los chips). */
+    var bodyTopInContent by remember { mutableFloatStateOf(0f) }
+    var editorContentCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     var bodyFocused by remember { mutableStateOf(false) }
 
     // Versión de la nota tal como se cargó (o se recibió de otro dispositivo sin haberla tocado).
@@ -451,13 +456,13 @@ fun NoteEditorScreen(
         val layout = bodyLayout ?: return@LaunchedEffect
         val displayLength = layout.layoutInput.text.length
         val display = docCache.get(textValue.text).mapping.toDisplay(textValue.selection.end).coerceIn(0, displayLength)
-        // En la primera línea se deja a la vista también lo de encima (título, carpeta, color):
-        // si no, al abrirse el teclado en una nota nueva el título queda fuera de la pantalla.
-        if (layout.getLineForOffset(display) == 0) {
+        val cursor = layout.getCursorRect(display)
+        // Si todo lo que hay hasta el cursor cabe en pantalla, se deja a la vista también lo de
+        // encima (título, carpeta, color): si no, el título se sale al abrirse el teclado.
+        if (bodyTopInContent + cursor.bottom + cursorMargin <= editorScroll.viewportSize) {
             editorScroll.animateScrollTo(0)
             return@LaunchedEffect
         }
-        val cursor = layout.getCursorRect(display)
         bodyBringIntoView.bringIntoView(
             Rect(cursor.left, cursor.top - cursorMargin, cursor.right, cursor.bottom + cursorMargin)
         )
@@ -944,6 +949,7 @@ fun NoteEditorScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(editorScroll)
+                .onGloballyPositioned { editorContentCoords = it }
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = READABLE_MAX_WIDTH)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
@@ -1085,6 +1091,11 @@ fun NoteEditorScreen(
                             .heightIn(min = 350.dp)
                             .focusRequester(bodyFocus)
                             .bringIntoViewRequester(bodyBringIntoView)
+                            .onGloballyPositioned { field ->
+                                editorContentCoords?.takeIf { it.isAttached }?.let { content ->
+                                    bodyTopInContent = content.localPositionOf(field, Offset.Zero).y
+                                }
+                            }
                             .onFocusChanged { bodyFocused = it.isFocused }
                             .pointerInput(Unit) {
                                 // Se observa el toque sin consumirlo: el cursor se coloca igual.
