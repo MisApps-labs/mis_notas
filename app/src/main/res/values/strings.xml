@@ -449,4 +449,10 @@
     <string name="task_move_down">Move down</string>
     <string name="task_to_text">Convert to text</string>
     <string name="task_move_checked_end">Move checked items to bottom</string>
+    <string name="find_in_note">Find in note</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_replace">Replace</string>
+    <string name="find_replace_with">Replace with</string>
+    <string name="find_replace_all">All</string>
 </resources>

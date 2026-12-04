@@ -463,4 +463,10 @@
     <string name="task_move_down">Sposta giù</string>
     <string name="task_to_text">Converti in testo</string>
     <string name="task_move_checked_end">Sposta le spuntate in fondo</string>
+    <string name="find_in_note">Cerca nella nota</string>
+    <string name="find_previous">Precedente</string>
+    <string name="find_next">Successivo</string>
+    <string name="find_replace">Sostituisci</string>
+    <string name="find_replace_with">Sostituisci con</string>
+    <string name="find_replace_all">Tutto</string>
 </resources>

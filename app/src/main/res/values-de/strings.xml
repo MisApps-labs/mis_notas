@@ -448,4 +448,10 @@
     <string name="task_move_down">Nach unten</string>
     <string name="task_to_text">In Text umwandeln</string>
     <string name="task_move_checked_end">Erledigte nach unten verschieben</string>
+    <string name="find_in_note">In Notiz suchen</string>
+    <string name="find_previous">Vorheriger Treffer</string>
+    <string name="find_next">Nächster Treffer</string>
+    <string name="find_replace">Ersetzen</string>
+    <string name="find_replace_with">Ersetzen durch</string>
+    <string name="find_replace_all">Alle</string>
 </resources>

@@ -49,6 +49,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FindReplace
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.automirrored.rounded.FormatIndentDecrease
 import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
@@ -344,6 +350,12 @@ fun NoteEditorScreen(
     var showReminder by remember { mutableStateOf(false) }
     var showNoteLinkPicker by remember { mutableStateOf(false) }
     var showTemplatePicker by remember { mutableStateOf(false) }
+    // Buscar y reemplazar dentro de la nota.
+    var showFind by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+    var replaceText by remember { mutableStateOf("") }
+    var showReplace by remember { mutableStateOf(false) }
+    var findIndex by remember { mutableIntStateOf(0) }
     val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { /* Si se niega, el recordatorio se guarda igual pero no podrá avisar. */ }
@@ -466,6 +478,24 @@ fun NoteEditorScreen(
         bodyBringIntoView.bringIntoView(
             Rect(cursor.left, cursor.top - cursorMargin, cursor.right, cursor.bottom + cursorMargin)
         )
+    }
+
+    val findMatches = remember(textValue.text, findQuery, showFind) {
+        if (showFind) com.ferlagod.misnotas.util.FindInText.matches(textValue.text, findQuery) else emptyList()
+    }
+    if (findMatches.isNotEmpty() && findIndex >= findMatches.size) findIndex = findMatches.size - 1
+    // Lleva a la vista la coincidencia actual.
+    LaunchedEffect(findMatches, findIndex, showFind) {
+        if (!showFind || findMatches.isEmpty()) return@LaunchedEffect
+        delay(60)
+        val layout = bodyLayout ?: return@LaunchedEffect
+        val match = findMatches.getOrNull(findIndex) ?: return@LaunchedEffect
+        val mapping = docCache.get(textValue.text).mapping
+        val displayLength = layout.layoutInput.text.length
+        val start = mapping.toDisplay(match.first).coerceIn(0, displayLength)
+        val end = mapping.toDisplay(match.last + 1).coerceIn(start, displayLength)
+        val box = if (end > start) layout.getPathForRange(start, end).getBounds() else layout.getCursorRect(start)
+        bodyBringIntoView.bringIntoView(Rect(box.left, box.top - cursorMargin * 2, box.right, box.bottom + cursorMargin * 2))
     }
 
     fun close() {
@@ -702,6 +732,7 @@ fun NoteEditorScreen(
     }
 
     val editorBackground = selectedColor.toEditorBackground(isDark)
+    val findHighlight = com.ferlagod.misnotas.ui.theme.AccentOrange
     val plainBody = remember(textValue.text) { markdownPlainText(textValue.text) }
     val wordCount = remember(plainBody) {
         if (plainBody.isBlank()) 0
@@ -714,6 +745,7 @@ fun NoteEditorScreen(
 
     Scaffold(
         topBar = {
+            Column {
             TopAppBar(
                 title = {
                     val formattedDate = remember(updatedAt) {
@@ -787,6 +819,16 @@ fun NoteEditorScreen(
                                 onClick = {
                                     showMenu = false
                                     showFolderPicker = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.find_in_note)) },
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                enabled = textValue.text.isNotBlank(),
+                                onClick = {
+                                    showMenu = false
+                                    isReadingMode = false
+                                    showFind = true
                                 }
                             )
                             DropdownMenuItem(
@@ -874,6 +916,34 @@ fun NoteEditorScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = editorBackground)
             )
+            AnimatedVisibility(visible = showFind) {
+                FindBar(
+                    query = findQuery,
+                    onQueryChange = { findQuery = it; findIndex = 0 },
+                    replacement = replaceText,
+                    onReplacementChange = { replaceText = it },
+                    showReplace = showReplace,
+                    onToggleReplace = { showReplace = !showReplace },
+                    position = if (findMatches.isEmpty()) 0 else findIndex + 1,
+                    total = findMatches.size,
+                    onPrevious = { if (findMatches.isNotEmpty()) findIndex = (findIndex - 1 + findMatches.size) % findMatches.size },
+                    onNext = { if (findMatches.isNotEmpty()) findIndex = (findIndex + 1) % findMatches.size },
+                    onReplace = {
+                        findMatches.getOrNull(findIndex)?.let { range ->
+                            val text = textValue.text
+                            val updated = text.replaceRange(range.first, range.last + 1, replaceText)
+                            applyEdit(TextEdit(updated, range.first + replaceText.length))
+                        }
+                    },
+                    onReplaceAll = {
+                        val updated = com.ferlagod.misnotas.util.FindInText.replaceAll(textValue.text, findQuery, replaceText)
+                        if (updated != textValue.text) applyEdit(TextEdit(updated, textValue.selection.start.coerceAtMost(updated.length)))
+                    },
+                    onClose = { showFind = false; findQuery = ""; showReplace = false },
+                    background = editorBackground
+                )
+            }
+            }
         },
         bottomBar = {
             AnimatedVisibility(visible = !isReadingMode) {
@@ -1091,6 +1161,19 @@ fun NoteEditorScreen(
                             .heightIn(min = 350.dp)
                             .focusRequester(bodyFocus)
                             .bringIntoViewRequester(bodyBringIntoView)
+                            .drawBehind {
+                                val layout = bodyLayout ?: return@drawBehind
+                                if (!showFind || findMatches.isEmpty()) return@drawBehind
+                                val mapping = docCache.get(textValue.text).mapping
+                                val displayLength = layout.layoutInput.text.length
+                                findMatches.forEachIndexed { i, range ->
+                                    val start = mapping.toDisplay(range.first).coerceIn(0, displayLength)
+                                    val end = mapping.toDisplay(range.last + 1).coerceIn(start, displayLength)
+                                    if (end > start) {
+                                        drawPath(layout.getPathForRange(start, end), findHighlight.copy(alpha = if (i == findIndex) 0.55f else 0.22f))
+                                    }
+                                }
+                            }
                             .onGloballyPositioned { field ->
                                 editorContentCoords?.takeIf { it.isAttached }?.let { content ->
                                     bodyTopInContent = content.localPositionOf(field, Offset.Zero).y
@@ -1616,6 +1699,75 @@ private fun FormattingToolbar(
             ToolbarButton(Icons.Rounded.DataObject, stringResource(R.string.fmt_note_link), primary, onNoteLink)
             ToolbarButton(Icons.Rounded.Code, stringResource(R.string.fmt_code), primary, onCode, active = InlineKind.CODE in activeInline)
             ToolbarButton(Icons.Rounded.HorizontalRule, stringResource(R.string.fmt_rule), primary, onRule)
+        }
+    }
+}
+
+/** Barra de buscar y reemplazar dentro de la nota, debajo de la barra superior. */
+@Composable
+private fun FindBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    replacement: String,
+    onReplacementChange: (String) -> Unit,
+    showReplace: Boolean,
+    onToggleReplace: () -> Unit,
+    position: Int,
+    total: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onReplace: () -> Unit,
+    onReplaceAll: () -> Unit,
+    onClose: () -> Unit,
+    background: Color
+) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Surface(color = background, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.find_in_note)) },
+                    suffix = { if (query.isNotEmpty()) Text("$position/$total", style = MaterialTheme.typography.labelMedium) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focus)
+                )
+                IconButton(onClick = onPrevious, enabled = total > 0) {
+                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.find_previous))
+                }
+                IconButton(onClick = onNext, enabled = total > 0) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.find_next))
+                }
+                IconButton(onClick = onToggleReplace) {
+                    Icon(
+                        Icons.Rounded.FindReplace,
+                        contentDescription = stringResource(R.string.find_replace),
+                        tint = if (showReplace) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
+                }
+            }
+            if (showReplace) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = replacement,
+                        onValueChange = onReplacementChange,
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.find_replace_with)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onReplace, enabled = total > 0) { Text(stringResource(R.string.find_replace)) }
+                    TextButton(onClick = onReplaceAll, enabled = total > 0) { Text(stringResource(R.string.find_replace_all)) }
+                }
+            }
         }
     }
 }

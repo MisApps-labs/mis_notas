@@ -463,4 +463,10 @@
     <string name="task_move_down">Descendre</string>
     <string name="task_to_text">Convertir en texte</string>
     <string name="task_move_checked_end">Déplacer les éléments cochés en bas</string>
+    <string name="find_in_note">Rechercher dans la note</string>
+    <string name="find_previous">Précédent</string>
+    <string name="find_next">Suivant</string>
+    <string name="find_replace">Remplacer</string>
+    <string name="find_replace_with">Remplacer par</string>
+    <string name="find_replace_all">Tout</string>
 </resources>
