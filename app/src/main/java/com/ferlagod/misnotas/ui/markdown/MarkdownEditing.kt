@@ -186,6 +186,44 @@ fun continueList(oldText: String, newText: String, cursor: Int): TextEdit? {
     return TextEdit(newText.substring(0, cursor) + insertion + newText.substring(rest), cursor + insertion.length)
 }
 
+/**
+ * Pone en mayúscula la primera letra que se escribe en un elemento de lista vacío.
+ *
+ * El teclado decide la mayúscula mirando el texto que hay antes del cursor, y tras "- " o
+ * "- [ ] " no ve un final de frase, así que empezaría en minúscula. Detecta que entre [oldText]
+ * y [newText] solo se ha escrito una letra minúscula en [cursor] - 1, justo detrás del marcador
+ * de una tarea, viñeta o cita sin contenido, y la convierte a mayúscula.
+ *
+ * Si el elemento anterior de la misma lista empieza en minúscula se respeta ese estilo.
+ * Devuelve null si no hay nada que hacer.
+ */
+fun capitalizeListItemStart(oldText: String, newText: String, cursor: Int): TextEdit? {
+    if (newText.length != oldText.length + 1) return null
+    if (cursor < 1 || cursor > newText.length) return null
+    val typed = newText[cursor - 1]
+    if (!typed.isLowerCase()) return null
+    if (newText.removeRange(cursor - 1, cursor) != oldText) return null
+
+    val lineStart = newText.lastIndexOf('\n', cursor - 2) + 1
+    val before = newText.substring(lineStart, cursor - 1)
+    val marker = LIST_ITEM.matchEntire(before + "x") ?: return null
+    // Solo la primera letra (se admiten signos de apertura delante: "¿", "¡", comillas…).
+    if (!marker.groupValues[5].matches(OPENING_THEN_X)) return null
+
+    // Respetar listas escritas a propósito en minúscula.
+    if (lineStart > 0) {
+        val prevStart = newText.lastIndexOf('\n', lineStart - 2) + 1
+        val previous = LIST_ITEM.matchEntire(newText.substring(prevStart, lineStart - 1))
+        val firstLetter = previous?.groupValues?.get(5)?.firstOrNull { it.isLetter() }
+        if (firstLetter != null && firstLetter.isLowerCase()) return null
+    }
+    val upper = typed.uppercaseChar()
+    if (upper == typed) return null
+    return TextEdit(newText.substring(0, cursor - 1) + upper + newText.substring(cursor), cursor)
+}
+
+private val OPENING_THEN_X = Regex("""[¿¡"'«“(\[]*x""")
+
 /** Número de tareas hechas y totales de una nota (para la barra de progreso de las tarjetas). */
 fun taskProgress(markdown: String): Pair<Int, Int> {
     var done = 0

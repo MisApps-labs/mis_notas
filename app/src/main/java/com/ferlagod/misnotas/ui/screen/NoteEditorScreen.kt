@@ -167,6 +167,7 @@ import com.ferlagod.misnotas.ui.markdown.toggleInlineStyle
 import com.ferlagod.misnotas.ui.markdown.toggleTaskBox
 import com.ferlagod.misnotas.ui.markdown.MarkdownReader
 import com.ferlagod.misnotas.ui.markdown.TextEdit
+import com.ferlagod.misnotas.ui.markdown.capitalizeListItemStart
 import com.ferlagod.misnotas.ui.markdown.continueList
 import com.ferlagod.misnotas.ui.markdown.insertAtCursor
 import com.ferlagod.misnotas.ui.markdown.markdownPlainText
@@ -487,6 +488,12 @@ fun NoteEditorScreen(
             // 4. Intro en una lista: continúa la lista.
             continueList(old.text, newValue.text, cursor)?.let {
                 updateBody(newValue.apply(it))
+                return
+            }
+            // 5. Primera letra de un elemento de lista: en mayúscula, como al empezar una frase.
+            //    Se cierra la composición para que el teclado no vuelva a escribir la minúscula.
+            capitalizeListItemStart(old.text, newValue.text, cursor)?.let {
+                updateBody(TextFieldValue(it.text, TextRange(it.selectionStart)))
                 return
             }
         }

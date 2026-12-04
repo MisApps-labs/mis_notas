@@ -53,6 +53,35 @@ class MarkdownEditingTest {
         assertEquals("- leche\n- fresca", enter("- leche fresca", 7)!!.text)
     }
 
+    // --- Mayúscula al empezar un elemento de lista ---
+
+    private fun type(text: String, cursor: Int, c: Char): TextEdit? {
+        val newText = text.substring(0, cursor) + c + text.substring(cursor)
+        return capitalizeListItemStart(text, newText, cursor + 1)
+    }
+
+    @Test
+    fun capitalizesFirstLetterOfNewTask() {
+        val edit = type("- [x] Pan\n- [ ] ", 16, 'l')!!
+        assertEquals("- [x] Pan\n- [ ] L", edit.text)
+        assertEquals(17, edit.selectionStart)
+    }
+
+    @Test
+    fun capitalizesBulletsAndQuotes() {
+        assertEquals("- H", type("- ", 2, 'h')!!.text)
+        assertEquals("  > H", type("  > ", 4, 'h')!!.text)
+        assertEquals("- [ ] ¿Q", type("- [ ] ¿", 7, 'q')!!.text)
+    }
+
+    @Test
+    fun keepsLowercaseListsAndLaterLetters() {
+        assertNull(type("- [ ] pan\n- [ ] ", 16, 'l'))
+        assertNull(type("- [ ] P", 7, 'a'))
+        assertNull(type("hola ", 5, 'm'))
+        assertNull(type("- ", 2, '1'))
+    }
+
     // --- Prefijos de línea ---
 
     @Test
