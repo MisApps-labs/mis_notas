@@ -222,7 +222,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private class SearchEntry(val haystack: String, val tagKeys: Set<String>)
 
     private fun searchEntry(note: NoteEntity) = SearchEntry(
-        TextSearch.normalize(note.title + "\n" + markdownPlainText(note.content)),
+        // De una nota bloqueada solo se busca en el título: el resultado no debe delatar el contenido.
+        TextSearch.normalize(if (note.isLocked) note.title else note.title + "\n" + markdownPlainText(note.content)),
         Tags.extract(note.content).mapTo(HashSet()) { Tags.key(it) }
     )
 
@@ -231,7 +232,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .scan(emptyMap<String, Pair<NoteEntity, SearchEntry>>()) { previous, notes ->
             notes.associate { note ->
                 val cached = previous[note.id]
-                note.id to (if (cached != null && cached.first.content == note.content && cached.first.title == note.title) cached.copy(first = note)
+                note.id to (if (cached != null && cached.first.content == note.content && cached.first.title == note.title && cached.first.isLocked == note.isLocked) cached.copy(first = note)
                 else note to searchEntry(note))
             }
         }
@@ -1164,6 +1165,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (ids.isEmpty()) return
         bulkUpdate { noteDao.setArchived(ids.toList(), archived) }
         _events.trySend(UiEvent.Message(quantity(if (archived) R.plurals.notes_archived else R.plurals.notes_unarchived, ids.size)))
+    }
+
+    /** Bloquea o desbloquea notas. */
+    fun setNotesLocked(ids: Collection<String>, locked: Boolean) {
+        if (ids.isEmpty()) return
+        bulkUpdate { noteDao.setLocked(ids.toList(), locked) }
+        _events.trySend(UiEvent.Message(text(if (locked) R.string.note_locked_done else R.string.note_unlocked_done)))
     }
 
     fun setNotesColor(ids: Collection<String>, color: NoteColor) = bulkUpdate { noteDao.setColor(ids.toList(), color.key) }

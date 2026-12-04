@@ -49,6 +49,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.ui.draw.drawBehind
@@ -280,6 +282,8 @@ fun NoteEditorScreen(
     onDeleteNote: (String) -> Unit,
     /** Archiva o desarchiva la nota. */
     onSetArchived: (id: String, archived: Boolean) -> Unit = { _, _ -> },
+    /** Bloquea o desbloquea la nota. */
+    onSetLocked: (id: String, locked: Boolean) -> Unit = { _, _ -> },
     onDuplicateNote: suspend (String) -> String?,
     onOpenNote: (String) -> Unit,
     onAddImage: suspend (Uri) -> String,
@@ -903,6 +907,20 @@ fun NoteEditorScreen(
                                         showMenu = false
                                         persistChanges(sync = false)
                                         showHistory = true
+                                    }
+                                )
+                                val locked = liveNote?.isLocked ?: existingNote?.isLocked ?: false
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (locked) R.string.unlock_note else R.string.lock_note)) },
+                                    leadingIcon = { Icon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock, contentDescription = null) },
+                                    onClick = {
+                                        showMenu = false
+                                        if (!locked && !com.ferlagod.misnotas.util.AppLock.isAvailable(context)) {
+                                            Toast.makeText(context, context.getString(R.string.app_lock_unavailable), Toast.LENGTH_LONG).show()
+                                        } else {
+                                            persistChanges(sync = false)
+                                            onSetLocked(stableId, !locked)
+                                        }
                                     }
                                 )
                                 val archived = liveNote?.isArchived ?: existingNote?.isArchived ?: false

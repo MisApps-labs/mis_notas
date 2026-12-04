@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -807,9 +808,11 @@ fun NoteCard(
     )
 
     var showCardMenu by remember { mutableStateOf(false) }
+    // De una nota bloqueada solo se ve el título.
+    val cardContent = if (note.isLocked) "" else note.content
 
     val formattedDate = remember(note.updatedAt) { formatNoteDate(note.updatedAt) }
-    val (tasksDone, tasksTotal) = remember(note.content) { taskProgress(note.content) }
+    val (tasksDone, tasksTotal) = remember(cardContent) { taskProgress(cardContent) }
 
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -905,9 +908,9 @@ fun NoteCard(
 
             // Miniatura de la primera imagen
             val context = LocalContext.current
-            val firstImage = remember(note.content) {
-                AttachmentStore.firstReferencedId(note.content)?.let { AttachmentStore.fileFor(context, it) }
-                    ?: extractFirstDataUri(note.content)
+            val firstImage = remember(cardContent) {
+                AttachmentStore.firstReferencedId(cardContent)?.let { AttachmentStore.fileFor(context, it) }
+                    ?: extractFirstDataUri(cardContent)
             }
             if (firstImage != null) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -922,7 +925,7 @@ fun NoteCard(
                 )
             }
 
-            val preview = remember(note.content) { markdownPreview(note.content).trim() }
+            val preview = remember(cardContent) { markdownPreview(cardContent).trim() }
             if (preview.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
@@ -933,7 +936,7 @@ fun NoteCard(
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 20.sp
                 )
-            } else if (note.title.isBlank() && firstImage == null) {
+            } else if (note.title.isBlank() && firstImage == null && !note.isLocked) {
                 Text(
                     text = stringResource(R.string.empty_note),
                     style = MaterialTheme.typography.bodyMedium,
@@ -941,7 +944,20 @@ fun NoteCard(
                 )
             }
 
-            val tags = remember(note.content) { Tags.extract(note.content) }
+            if (note.isLocked) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.note_locked_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            val tags = remember(cardContent) { Tags.extract(cardContent) }
             if (tags.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(

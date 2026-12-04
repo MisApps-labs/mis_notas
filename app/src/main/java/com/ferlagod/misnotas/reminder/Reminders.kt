@@ -88,7 +88,7 @@ object Reminders {
         db.reminderDao().delete(noteId)
         val note = db.noteDao().getNoteById(noteId)
         if (note == null || note.isDeleted) return
-        notify(context, noteId, note.title, note.content)
+        notify(context, noteId, note.title, if (note.isLocked) "" else note.content)
     }
 
     private fun notify(context: Context, noteId: String, title: String, content: String) {

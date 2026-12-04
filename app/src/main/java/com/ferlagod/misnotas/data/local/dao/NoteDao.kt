@@ -54,6 +54,9 @@ interface NoteDao {
     @Query("UPDATE notes SET isArchived = :archived, updatedAt = :updatedAt, syncStatus = 'PENDING_UPLOAD' WHERE id IN (:ids) AND isArchived != :archived AND syncStatus != 'PENDING_DELETE'")
     suspend fun setArchived(ids: List<String>, archived: Boolean, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE notes SET isLocked = :locked, updatedAt = :updatedAt, syncStatus = 'PENDING_UPLOAD' WHERE id IN (:ids) AND isLocked != :locked AND syncStatus != 'PENDING_DELETE'")
+    suspend fun setLocked(ids: List<String>, locked: Boolean, updatedAt: Long = System.currentTimeMillis())
+
     @Query("UPDATE notes SET color = :color, updatedAt = :updatedAt, syncStatus = 'PENDING_UPLOAD' WHERE id IN (:ids) AND color != :color AND syncStatus != 'PENDING_DELETE'")
     suspend fun setColor(ids: List<String>, color: String, updatedAt: Long = System.currentTimeMillis())
 

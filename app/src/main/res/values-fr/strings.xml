@@ -483,4 +483,10 @@
     <string name="unarchive_action">Désarchiver</string>
     <string name="no_archived_title">Aucune note archivée</string>
     <string name="no_archived_message">Archivez les notes que vous voulez garder sans les voir.</string>
+    <string name="lock_note">Verrouiller la note</string>
+    <string name="unlock_note">Retirer le verrou</string>
+    <string name="note_locked_title">Note verrouillée</string>
+    <string name="note_locked_message">Déverrouillez-la avec votre empreinte, votre visage ou le code de l’appareil pour la voir.</string>
+    <string name="note_locked_done">Note verrouillée</string>
+    <string name="note_unlocked_done">Verrou retiré</string>
 </resources>

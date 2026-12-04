@@ -483,4 +483,10 @@
     <string name="unarchive_action">Togli dall’archivio</string>
     <string name="no_archived_title">Nessuna nota archiviata</string>
     <string name="no_archived_message">Archivia le note che vuoi togliere di vista senza eliminarle.</string>
+    <string name="lock_note">Blocca nota</string>
+    <string name="unlock_note">Rimuovi blocco</string>
+    <string name="note_locked_title">Nota bloccata</string>
+    <string name="note_locked_message">Sbloccala con l’impronta, il volto o il PIN del dispositivo per vederla.</string>
+    <string name="note_locked_done">Nota bloccata</string>
+    <string name="note_unlocked_done">Blocco rimosso</string>
 </resources>

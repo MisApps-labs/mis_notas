@@ -467,4 +467,10 @@
     <string name="unarchive_action">Unarchive</string>
     <string name="no_archived_title">Nothing archived</string>
     <string name="no_archived_message">Archive notes you want to keep out of sight without deleting them.</string>
+    <string name="lock_note">Lock note</string>
+    <string name="unlock_note">Remove lock</string>
+    <string name="note_locked_title">Locked note</string>
+    <string name="note_locked_message">Unlock it with your fingerprint, face or device PIN to see it.</string>
+    <string name="note_locked_done">Note locked</string>
+    <string name="note_unlocked_done">Lock removed</string>
 </resources>

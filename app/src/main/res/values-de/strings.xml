@@ -466,4 +466,10 @@
     <string name="unarchive_action">Aus dem Archiv holen</string>
     <string name="no_archived_title">Keine archivierten Notizen</string>
     <string name="no_archived_message">Archiviere Notizen, die du behalten, aber nicht sehen willst.</string>
+    <string name="lock_note">Notiz sperren</string>
+    <string name="unlock_note">Sperre entfernen</string>
+    <string name="note_locked_title">Gesperrte Notiz</string>
+    <string name="note_locked_message">Entsperre sie mit Fingerabdruck, Gesicht oder Geräte-PIN, um sie zu sehen.</string>
+    <string name="note_locked_done">Notiz gesperrt</string>
+    <string name="note_unlocked_done">Sperre entfernt</string>
 </resources>

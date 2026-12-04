@@ -66,7 +66,7 @@ class NotesWidget : GlanceAppWidget() {
         val hidden = AppSettings.getInstance(context).state.value.appLock || (auth.hasCredentials() && !auth.isKeyUnlocked())
         val untitled = res.getString(R.string.untitled)
         val items = if (hidden) emptyList() else AppDatabase.getInstance(context).noteDao().getWidgetNotes(MAX_ITEMS).map {
-            Item(it.id, it.title.ifBlank { untitled }, markdownPreview(it.content, maxLines = 2).trim(), it.isPinned)
+            Item(it.id, it.title.ifBlank { untitled }, (if (it.isLocked) "🔒" else markdownPreview(it.content, maxLines = 2).trim()), it.isPinned)
         }
         val labels = Labels(
             appName = res.getString(R.string.app_name),

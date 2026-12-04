@@ -158,6 +158,7 @@ object SyncMerger {
             color = newer.color,
             isPinned = newer.isPinned,
             isArchived = newer.isArchived,
+            isLocked = newer.isLocked,
             isDeleted = newer.isDeleted,
             updatedAt = maxOf(local.updatedAt, remote.updatedAt)
         )
@@ -282,6 +283,7 @@ object SyncMerger {
             a.color == b.color &&
             a.isPinned == b.isPinned &&
             a.isArchived == b.isArchived &&
+            a.isLocked == b.isLocked &&
             a.isDeleted == b.isDeleted
 
     private fun asConflictCopy(note: NoteEntity, id: String, suffix: String, untitled: String) =

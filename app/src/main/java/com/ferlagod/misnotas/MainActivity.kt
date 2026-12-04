@@ -38,6 +38,11 @@ import com.ferlagod.misnotas.data.local.entity.FolderEntity
 import com.ferlagod.misnotas.ui.components.EmptyState
 import java.util.UUID
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -201,6 +206,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private var pendingAuthCallback: ((Boolean) -> Unit)? = null
+
+    /** Pide huella o PIN para abrir una nota bloqueada. */
+    fun requestNoteUnlock(callback: (Boolean) -> Unit) = requestUnlock(callback)
 
     private fun requestUnlock(callback: ((Boolean) -> Unit)? = null) {
         if (authInProgress) return
@@ -729,6 +737,17 @@ private fun EditorHost(
         }
     }
 
+    // Nota bloqueada: se pide huella o PIN antes de enseñarla.
+    var noteUnlocked by rememberSaveable(noteId) { mutableStateOf(false) }
+    val lockedNote = !isNewNote && (liveNote ?: existingNote)?.isLocked == true
+    if (lockedNote && !noteUnlocked) {
+        val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
+        val ask = { activity?.requestNoteUnlock { ok -> if (ok) noteUnlocked = true } ?: Unit }
+        LaunchedEffect(noteId) { ask() }
+        LockedNoteScreen(onUnlock = { ask() }, onBack = onClose)
+        return
+    }
+
     NoteEditorScreen(
         noteId = noteId,
         isNewNote = isNewNote,
@@ -746,6 +765,11 @@ private fun EditorHost(
         },
         onDeleteNote = viewModel::deleteNote,
         onSetArchived = { id, archived -> viewModel.setNotesArchived(listOf(id), archived) },
+        onSetLocked = { id, locked ->
+            // Quien bloquea la nota ya está dentro: no se le vuelve a pedir el desbloqueo.
+            noteUnlocked = true
+            viewModel.setNotesLocked(listOf(id), locked)
+        },
         onDuplicateNote = viewModel::duplicateNote,
         onOpenNote = onOpenNote,
         onAddImage = viewModel::addImageAttachment,
@@ -765,4 +789,45 @@ private fun EditorHost(
         showReadModeHint = settings.showHint(Hints.READ_MODE),
         onDismissReadModeHint = { viewModel.dismissHint(Hints.READ_MODE) }
     )
+}
+
+/** Pantalla de una nota bloqueada mientras no se desbloquea. */
+@Composable
+private fun LockedNoteScreen(onUnlock: () -> Unit, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onBack)
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .padding(32.dp),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+    ) {
+        androidx.compose.material3.Icon(
+            Icons.Rounded.Lock,
+            contentDescription = null,
+            tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp)
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
+        androidx.compose.material3.Text(
+            text = androidx.compose.ui.res.stringResource(R.string.note_locked_title),
+            style = androidx.compose.material3.MaterialTheme.typography.headlineSmall
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
+        androidx.compose.material3.Text(
+            text = androidx.compose.ui.res.stringResource(R.string.note_locked_message),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
+        androidx.compose.material3.Button(onClick = onUnlock) {
+            androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.unlock))
+        }
+        androidx.compose.material3.TextButton(onClick = onBack) {
+            androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.cd_back))
+        }
+    }
 }
