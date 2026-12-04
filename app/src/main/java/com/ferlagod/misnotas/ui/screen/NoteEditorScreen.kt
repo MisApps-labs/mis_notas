@@ -285,6 +285,8 @@ fun NoteEditorScreen(
     /** Notas que se pueden enlazar desde la barra de formato y plantillas disponibles. */
     linkableNotes: List<NoteEntity> = emptyList(),
     templates: List<NoteEntity> = emptyList(),
+    /** Etiquetas existentes, para el autocompletado al escribir `#`. */
+    knownTags: List<String> = emptyList(),
     /** Recordatorios (id de nota -> instante) y cómo cambiar el de esta nota (null = quitarlo). */
     reminders: Map<String, Long> = emptyMap(),
     onSetReminder: (noteId: String, triggerAt: Long?) -> Unit = { _, _ -> },
@@ -870,6 +872,33 @@ fun NoteEditorScreen(
         },
         bottomBar = {
             AnimatedVisibility(visible = !isReadingMode) {
+                Column {
+                val autoQuery = remember(textValue.text, textValue.selection, bodyFocused) {
+                    if (!bodyFocused || !textValue.selection.collapsed) null
+                    else com.ferlagod.misnotas.ui.markdown.Autocomplete.queryAt(textValue.text, textValue.selection.start)
+                }
+                val suggestions = remember(autoQuery, linkableNotes, knownTags) {
+                    when (autoQuery?.kind) {
+                        null -> emptyList()
+                        com.ferlagod.misnotas.ui.markdown.Autocomplete.Kind.NOTE -> com.ferlagod.misnotas.ui.markdown.Autocomplete.filter(
+                            linkableNotes.filter { it.id != stableId && it.title.isNotBlank() }.map { it.title },
+                            autoQuery.text, com.ferlagod.misnotas.util.TextSearch::normalize
+                        )
+                        com.ferlagod.misnotas.ui.markdown.Autocomplete.Kind.TAG -> com.ferlagod.misnotas.ui.markdown.Autocomplete.filter(
+                            knownTags, autoQuery.text, com.ferlagod.misnotas.util.TextSearch::normalize
+                        )
+                    }
+                }
+                if (autoQuery != null && suggestions.isNotEmpty()) {
+                    SuggestionBar(
+                        suggestions = suggestions,
+                        prefix = if (autoQuery.kind == com.ferlagod.misnotas.ui.markdown.Autocomplete.Kind.TAG) "#" else "",
+                        onPick = { value ->
+                            val edit = com.ferlagod.misnotas.ui.markdown.Autocomplete.apply(textValue.text, textValue.selection.start, autoQuery, value)
+                            applyEdit(edit)
+                        }
+                    )
+                }
                 val sel = textValue.selection
                 val presentation = docCache.get(textValue.text).presentation
                 val activeInline = activeInlineKinds(presentation, sel.min, sel.max) + pendingStyles
@@ -903,6 +932,7 @@ fun NoteEditorScreen(
                     onFile = { filePickerLauncher.launch(arrayOf("*/*")) },
                     onNoteLink = { showNoteLinkPicker = true }
                 )
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -1575,6 +1605,26 @@ private fun FormattingToolbar(
             ToolbarButton(Icons.Rounded.DataObject, stringResource(R.string.fmt_note_link), primary, onNoteLink)
             ToolbarButton(Icons.Rounded.Code, stringResource(R.string.fmt_code), primary, onCode, active = InlineKind.CODE in activeInline)
             ToolbarButton(Icons.Rounded.HorizontalRule, stringResource(R.string.fmt_rule), primary, onRule)
+        }
+    }
+}
+
+/** Sugerencias del autocompletado (notas para `[[` o etiquetas para `#`), encima de la barra de formato. */
+@Composable
+private fun SuggestionBar(suggestions: List<String>, prefix: String, onPick: (String) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (value in suggestions) {
+                androidx.compose.material3.SuggestionChip(
+                    onClick = { onPick(value) },
+                    label = { Text(prefix + value, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                )
+            }
         }
     }
 }

@@ -699,6 +699,7 @@ private fun EditorHost(
     val reminders by viewModel.reminders.collectAsStateWithLifecycle()
     val allNotes by viewModel.allActiveNotes.collectAsStateWithLifecycle()
     val templates by viewModel.templates.collectAsStateWithLifecycle()
+    val knownTags by viewModel.allTags.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // Se lee una sola vez de la base de datos (incluye notas en papelera).
     var existingNote by remember(noteId) { mutableStateOf<NoteEntity?>(null) }
@@ -752,6 +753,7 @@ private fun EditorHost(
         observeBacklinks = viewModel::observeBacklinks,
         linkableNotes = allNotes,
         templates = templates,
+        knownTags = knownTags.map { it.tag },
         onSetReminder = viewModel::setReminder,
         // Si la nota pasa a la papelera en otro dispositivo lo decide el editor (ver NoteEditorScreen).
         onTrashedElsewhere = viewModel::onNoteTrashedElsewhere,
