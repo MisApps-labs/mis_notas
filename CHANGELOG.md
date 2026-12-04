@@ -2,6 +2,28 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+- Archivo: las notas archivadas salen de las listas, los recuentos, las etiquetas y el widget, pero se conservan y se sincronizan. Vista «Archivo» en el inicio y acción en el menú de la nota y en la selección múltiple. La importación de Google Keep conserva las notas archivadas.
+- Bloqueo por nota con huella, cara o PIN: en las listas solo se ve el título, no se busca por su contenido y el widget y los recordatorios no muestran su texto.
+- Búsquedas guardadas en el inicio (botón de marcador en la barra de búsqueda).
+- Orden manual: nueva opción «Manual» para colocar las notas arrastrándolas, y «Subir»/«Bajar» en el menú de cada carpeta. Se guarda en el dispositivo.
+- Tareas: asa para reordenarlas arrastrando (con sus subtareas), menú de pulsación larga (subir, bajar, duplicar, convertir en texto, eliminar) y «Mover las marcadas al final».
+- Botones de sangría en la barra de formato para anidar subtareas y sublistas.
+- Autocompletado al escribir `[[` (notas) y `#` (etiquetas).
+- Buscar y reemplazar dentro de la nota.
+- Ver y editar el Markdown sin formato.
+- Dictado por voz desde la barra de formato.
+- «Añadir a Mis Notas» en el menú de selección de texto de cualquier app.
+- Widget de una sola nota, con tareas que se marcan desde la pantalla de inicio.
+- Recordatorios que se repiten cada día, semana, mes o año.
+- Exportar una nota a Markdown (.md) o a PDF.
+
+### Corregido
+- La primera letra de un elemento nuevo de una lista de tareas o viñetas empieza en mayúscula.
+- Al tocar el texto para editar, el teclado ya no tapa la línea tocada; el título de una nota nueva queda a la vista.
+
 ## [1.0.2] - 2026-11-24
 
 ### Añadido
