@@ -484,4 +484,6 @@
     <string name="note_widget_missing">Diese Notiz gibt es nicht mehr. Halte das Widget gedrückt, um eine andere zu wählen.</string>
     <string name="fmt_dictate">Diktieren</string>
     <string name="dictation_unavailable">Auf diesem Gerät gibt es keine Spracherkennung.</string>
+    <string name="view_raw_markdown">Markdown-Quelltext anzeigen</string>
+    <string name="view_formatted">Formatiert anzeigen</string>
 </resources>

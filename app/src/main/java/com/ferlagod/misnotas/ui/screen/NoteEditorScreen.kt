@@ -396,6 +396,10 @@ fun NoteEditorScreen(
     )
     val docCache = remember(markdownColors, imageAlt) { MarkdownDocumentCache(imageAlt, markdownColors) }
     val livePreview = remember(docCache) { LivePreviewTransformation(docCache) }
+    /** Ver el Markdown tal cual (sin ocultar marcadores), para cuando el formato despista. */
+    var rawMarkdown by rememberSaveable { mutableStateOf(false) }
+    /** Posición en el texto que se ve (con formato se ocultan marcadores) de una posición del Markdown. */
+    fun toDisplay(offset: Int): Int = if (rawMarkdown) offset else docCache.get(textValue.text).mapping.toDisplay(offset)
     var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     /** Formatos activados sin selección: se aplican a lo próximo que se escriba. */
     var pendingStyles by remember { mutableStateOf(emptySet<InlineKind>()) }
@@ -477,7 +481,7 @@ fun NoteEditorScreen(
         delay(80)
         val layout = bodyLayout ?: return@LaunchedEffect
         val displayLength = layout.layoutInput.text.length
-        val display = docCache.get(textValue.text).mapping.toDisplay(textValue.selection.end).coerceIn(0, displayLength)
+        val display = toDisplay(textValue.selection.end).coerceIn(0, displayLength)
         val cursor = layout.getCursorRect(display)
         // Si todo lo que hay hasta el cursor cabe en pantalla, se deja a la vista también lo de
         // encima (título, carpeta, color): si no, el título se sale al abrirse el teclado.
@@ -500,10 +504,9 @@ fun NoteEditorScreen(
         delay(60)
         val layout = bodyLayout ?: return@LaunchedEffect
         val match = findMatches.getOrNull(findIndex) ?: return@LaunchedEffect
-        val mapping = docCache.get(textValue.text).mapping
         val displayLength = layout.layoutInput.text.length
-        val start = mapping.toDisplay(match.first).coerceIn(0, displayLength)
-        val end = mapping.toDisplay(match.last + 1).coerceIn(start, displayLength)
+        val start = toDisplay(match.first).coerceIn(0, displayLength)
+        val end = toDisplay(match.last + 1).coerceIn(start, displayLength)
         val box = if (end > start) layout.getPathForRange(start, end).getBounds() else layout.getCursorRect(start)
         bodyBringIntoView.bringIntoView(Rect(box.left, box.top - cursorMargin * 2, box.right, box.bottom + cursorMargin * 2))
     }
@@ -550,12 +553,13 @@ fun NoteEditorScreen(
             val cursor = newValue.selection.start
             val presentation = docCache.get(old.text).presentation
             // 1. Que borrar o sustituir texto no deje marcadores sueltos a la vista.
-            reconcileEdit(old.text, newValue.text, cursor, presentation)?.let {
+            //    (Viendo el Markdown tal cual los marcadores se ven, así que se editan a mano.)
+            if (!rawMarkdown) reconcileEdit(old.text, newValue.text, cursor, presentation)?.let {
                 updateBody(newValue.apply(it))
                 return
             }
             // 2. Intro al principio de un título o elemento de lista: abre una línea encima.
-            newlineBeforeBlock(old.text, newValue.text, cursor, presentation)?.let {
+            if (!rawMarkdown) newlineBeforeBlock(old.text, newValue.text, cursor, presentation)?.let {
                 updateBody(newValue.apply(it))
                 return
             }
@@ -641,6 +645,7 @@ fun NoteEditorScreen(
 
     /** Toque en la casilla de una tarea (la marca o desmarca) o en una imagen (cambia su tamaño). */
     fun onBodyTap(position: Offset): Boolean {
+        if (rawMarkdown) return false
         val layout = bodyLayout ?: return false
         if (layout.lineCount == 0) return false
         val tappedLine = layout.getLineForVerticalPosition(position.y)
@@ -851,6 +856,15 @@ fun NoteEditorScreen(
                                 onClick = {
                                     showMenu = false
                                     showFolderPicker = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (rawMarkdown) R.string.view_formatted else R.string.view_raw_markdown)) },
+                                leadingIcon = { Icon(Icons.Rounded.Code, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    rawMarkdown = !rawMarkdown
+                                    if (rawMarkdown) isReadingMode = false
                                 }
                             )
                             DropdownMenuItem(
@@ -1207,11 +1221,12 @@ fun NoteEditorScreen(
                     BasicTextField(
                         value = textValue,
                         onValueChange = ::onBodyChange,
-                        visualTransformation = livePreview,
+                        visualTransformation = if (rawMarkdown) androidx.compose.ui.text.input.VisualTransformation.None else livePreview,
                         onTextLayout = { bodyLayout = it },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = MaterialTheme.colorScheme.onSurface,
-                            lineHeight = 24.sp
+                            lineHeight = 24.sp,
+                            fontFamily = if (rawMarkdown) androidx.compose.ui.text.font.FontFamily.Monospace else MaterialTheme.typography.bodyLarge.fontFamily
                         ),
                         cursorBrush = SolidColor(primary),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -1223,11 +1238,10 @@ fun NoteEditorScreen(
                             .drawBehind {
                                 val layout = bodyLayout ?: return@drawBehind
                                 if (!showFind || findMatches.isEmpty()) return@drawBehind
-                                val mapping = docCache.get(textValue.text).mapping
                                 val displayLength = layout.layoutInput.text.length
                                 findMatches.forEachIndexed { i, range ->
-                                    val start = mapping.toDisplay(range.first).coerceIn(0, displayLength)
-                                    val end = mapping.toDisplay(range.last + 1).coerceIn(start, displayLength)
+                                    val start = toDisplay(range.first).coerceIn(0, displayLength)
+                                    val end = toDisplay(range.last + 1).coerceIn(start, displayLength)
                                     if (end > start) {
                                         drawPath(layout.getPathForRange(start, end), findHighlight.copy(alpha = if (i == findIndex) 0.55f else 0.22f))
                                     }

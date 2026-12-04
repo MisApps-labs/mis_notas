@@ -485,4 +485,6 @@
     <string name="note_widget_missing">This note no longer exists. Touch and hold the widget to choose another one.</string>
     <string name="fmt_dictate">Dictate</string>
     <string name="dictation_unavailable">There’s no speech recognition on this device.</string>
+    <string name="view_raw_markdown">View Markdown source</string>
+    <string name="view_formatted">View formatted</string>
 </resources>

@@ -501,4 +501,6 @@
     <string name="note_widget_missing">Cette note n’existe plus. Maintenez le widget appuyé pour en choisir une autre.</string>
     <string name="fmt_dictate">Dicter</string>
     <string name="dictation_unavailable">Aucune reconnaissance vocale sur cet appareil.</string>
+    <string name="view_raw_markdown">Voir le Markdown brut</string>
+    <string name="view_formatted">Voir avec mise en forme</string>
 </resources>
