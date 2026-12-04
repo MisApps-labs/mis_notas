@@ -458,4 +458,9 @@
     <string name="err_plain_vault_folder">Esa carpeta contiene notas cifradas. Elige otra carpeta para el modo sin cifrar.</string>
     <string name="fmt_indent">Aumentar sangría</string>
     <string name="fmt_outdent">Reducir sangría</string>
+    <string name="task_drag">Arrastra para reordenar</string>
+    <string name="task_move_up">Subir</string>
+    <string name="task_move_down">Bajar</string>
+    <string name="task_to_text">Convertir en texto</string>
+    <string name="task_move_checked_end">Mover las marcadas al final</string>
 </resources>

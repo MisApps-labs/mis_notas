@@ -50,6 +50,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.getValue
@@ -229,9 +234,20 @@ fun MarkdownReader(
     /** Pulsación larga en una imagen (para cambiar su tamaño): rango [start, end) y su dirección. */
     onImageLongClick: ((start: Int, end: Int, source: String) -> Unit)? = null,
     /** Pulsación en un enlace `[[nota]]`: recibe el título de destino. */
-    onOpenNoteLink: ((String) -> Unit)? = null
+    onOpenNoteLink: ((String) -> Unit)? = null,
+    /**
+     * Acción sobre una tarea (menú de pulsación larga o arrastre por el asa). Devuelve la línea
+     * donde queda la tarea tras moverla, o null si no se movió. Sin ella no hay menú ni asa.
+     */
+    onTaskAction: ((TaskAction, lineIndex: Int) -> Int?)? = null
 ) {
     val blocks = remember(markdownText) { parseBlocks(markdownText) }
+    // Arrastre de una tarea: línea que se mueve y desplazamiento del dedo aún sin aplicar.
+    var dragLine by remember { mutableStateOf<Int?>(null) }
+    var dragOffset by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var taskMenuLine by remember { mutableStateOf<Int?>(null) }
+    val currentTaskAction by androidx.compose.runtime.rememberUpdatedState(onTaskAction)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val linkColor = primaryBlue
 
     // Los enlaces `attachment://` abren el fichero adjunto; el resto, el navegador.
@@ -301,7 +317,23 @@ fun MarkdownReader(
                 is MdBlock.Task -> Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onToggleChecklist(block.lineIndex) }
+                        .then(
+                            if (dragLine == block.lineIndex) {
+                                Modifier
+                                    .zIndex(1f)
+                                    .graphicsLayer { translationY = dragOffset }
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                            } else Modifier
+                        )
+                        .combinedClickable(
+                            onClick = { onToggleChecklist(block.lineIndex) },
+                            onLongClick = if (onTaskAction != null) {
+                                {
+                                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    taskMenuLine = block.lineIndex
+                                }
+                            } else null
+                        )
                         .padding(start = (block.indent * 20).dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -320,8 +352,61 @@ fun MarkdownReader(
                         style = MaterialTheme.typography.bodyLarge.copy(
                             textDecoration = if (block.checked) TextDecoration.LineThrough else TextDecoration.None
                         ),
-                        color = if (block.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                        color = if (block.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
                     )
+                    if (onTaskAction != null) {
+                        Box {
+                            TaskMenu(
+                                expanded = taskMenuLine == block.lineIndex,
+                                onDismiss = { taskMenuLine = null },
+                                onAction = { action ->
+                                    taskMenuLine = null
+                                    onTaskAction(action, block.lineIndex)
+                                }
+                            )
+                        }
+                        // Asa para arrastrar la tarea (con sus subtareas) arriba o abajo.
+                        val rowLine by androidx.compose.runtime.rememberUpdatedState(block.lineIndex)
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.DragIndicator,
+                            contentDescription = stringResource(R.string.task_drag),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .padding(6.dp)
+                                .pointerInput(Unit) {
+                                    val step = 40.dp.toPx()
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            dragLine = rowLine
+                                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                            dragOffset = 0f
+                                        },
+                                        onDragEnd = { dragLine = null; dragOffset = 0f },
+                                        onDragCancel = { dragLine = null; dragOffset = 0f },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            val line = dragLine ?: return@detectDragGestures
+                                            dragOffset += amount.y
+                                            val action = when {
+                                                dragOffset > step * 0.6f -> TaskAction.MOVE_DOWN
+                                                dragOffset < -step * 0.6f -> TaskAction.MOVE_UP
+                                                else -> null
+                                            } ?: return@detectDragGestures
+                                            val moved = currentTaskAction?.invoke(action, line)
+                                            if (moved != null) {
+                                                dragLine = moved
+                                                dragOffset += if (action == TaskAction.MOVE_DOWN) -step else step
+                                            } else {
+                                                // Tope de la lista: no se sigue desplazando.
+                                                dragOffset = dragOffset.coerceIn(-step * 0.6f, step * 0.6f)
+                                            }
+                                        }
+                                    )
+                                }
+                        )
+                    }
                 }
 
                 is MdBlock.Bullet -> ListRow(marker = "•", indent = block.indent, markerColor = primaryBlue) {
@@ -476,6 +561,30 @@ private fun TableCell(text: String, linkColor: Color, header: Boolean) {
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .widthIn(max = 260.dp)
     )
+}
+
+@Composable
+private fun TaskMenu(expanded: Boolean, onDismiss: () -> Unit, onAction: (TaskAction) -> Unit) {
+    androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        val items = listOf(
+            TaskAction.MOVE_UP to R.string.task_move_up,
+            TaskAction.MOVE_DOWN to R.string.task_move_down,
+            TaskAction.DUPLICATE to R.string.duplicate,
+            TaskAction.TO_TEXT to R.string.task_to_text,
+            TaskAction.DELETE to R.string.delete
+        )
+        for ((action, label) in items) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(label),
+                        color = if (action == TaskAction.DELETE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    )
+                },
+                onClick = { onAction(action) }
+            )
+        }
+    }
 }
 
 @Composable

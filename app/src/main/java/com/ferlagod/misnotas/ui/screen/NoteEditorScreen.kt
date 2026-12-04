@@ -49,6 +49,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.automirrored.rounded.FormatIndentDecrease
 import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -812,6 +813,17 @@ fun NoteEditorScreen(
                                         }
                                     }
                                 )
+                                if (com.ferlagod.misnotas.ui.markdown.TaskEditing.hasCheckedToMove(textValue.text)) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.task_move_checked_end)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Checklist, contentDescription = null) },
+                                        onClick = {
+                                            showMenu = false
+                                            val sorted = com.ferlagod.misnotas.ui.markdown.TaskEditing.moveCheckedToEnd(textValue.text)
+                                            updateBody(TextFieldValue(sorted, TextRange(textValue.selection.start.coerceAtMost(sorted.length))), forceHistory = true)
+                                        }
+                                    )
+                                }
                                 if (templates.any { it.id != stableId }) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.use_template)) },
@@ -987,6 +999,13 @@ fun NoteEditorScreen(
                             primaryBlue = primary,
                             onToggleChecklist = { lineIndex ->
                                 updateBody(TextFieldValue(toggleTaskLine(textValue.text, lineIndex)), forceHistory = true)
+                            },
+                            onTaskAction = { action, line ->
+                                val result = com.ferlagod.misnotas.ui.markdown.TaskEditing.apply(textValue.text, line, action)
+                                if (result != null) {
+                                    updateBody(TextFieldValue(result.first), forceHistory = true)
+                                }
+                                result?.second?.takeIf { action == com.ferlagod.misnotas.ui.markdown.TaskAction.MOVE_UP || action == com.ferlagod.misnotas.ui.markdown.TaskAction.MOVE_DOWN }
                             },
                             onImageClick = { viewerImage = it },
                             onImageLongClick = { start, end, _ -> openImageResize(start, end) },

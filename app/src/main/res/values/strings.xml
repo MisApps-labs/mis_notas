@@ -444,4 +444,9 @@
     <string name="err_plain_vault_folder">That folder contains encrypted notes. Choose another folder for the unencrypted mode.</string>
     <string name="fmt_indent">Increase indent</string>
     <string name="fmt_outdent">Decrease indent</string>
+    <string name="task_drag">Drag to reorder</string>
+    <string name="task_move_up">Move up</string>
+    <string name="task_move_down">Move down</string>
+    <string name="task_to_text">Convert to text</string>
+    <string name="task_move_checked_end">Move checked items to bottom</string>
 </resources>

@@ -443,4 +443,9 @@
     <string name="err_plain_vault_folder">Dieser Ordner enthält verschlüsselte Notizen. Wähle für den unverschlüsselten Modus einen anderen Ordner.</string>
     <string name="fmt_indent">Einzug vergrößern</string>
     <string name="fmt_outdent">Einzug verkleinern</string>
+    <string name="task_drag">Zum Neuordnen ziehen</string>
+    <string name="task_move_up">Nach oben</string>
+    <string name="task_move_down">Nach unten</string>
+    <string name="task_to_text">In Text umwandeln</string>
+    <string name="task_move_checked_end">Erledigte nach unten verschieben</string>
 </resources>

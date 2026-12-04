@@ -458,4 +458,9 @@
     <string name="err_plain_vault_folder">Quella cartella contiene note cifrate. Scegli un’altra cartella per la modalità non cifrata.</string>
     <string name="fmt_indent">Aumenta rientro</string>
     <string name="fmt_outdent">Riduci rientro</string>
+    <string name="task_drag">Trascina per riordinare</string>
+    <string name="task_move_up">Sposta su</string>
+    <string name="task_move_down">Sposta giù</string>
+    <string name="task_to_text">Converti in testo</string>
+    <string name="task_move_checked_end">Sposta le spuntate in fondo</string>
 </resources>

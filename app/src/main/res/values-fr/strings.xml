@@ -458,4 +458,9 @@
     <string name="err_plain_vault_folder">Ce dossier contient des notes chiffrées. Choisissez un autre dossier pour le mode non chiffré.</string>
     <string name="fmt_indent">Augmenter le retrait</string>
     <string name="fmt_outdent">Diminuer le retrait</string>
+    <string name="task_drag">Faire glisser pour réorganiser</string>
+    <string name="task_move_up">Monter</string>
+    <string name="task_move_down">Descendre</string>
+    <string name="task_to_text">Convertir en texte</string>
+    <string name="task_move_checked_end">Déplacer les éléments cochés en bas</string>
 </resources>
