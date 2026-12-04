@@ -493,4 +493,5 @@
     <string name="save_search">Enregistrer la recherche</string>
     <string name="search_saved">Recherche enregistrée</string>
     <string name="remove_saved_search">Supprimer la recherche enregistrée</string>
+    <string name="sort_manual">Manuel (maintenir et glisser)</string>
 </resources>

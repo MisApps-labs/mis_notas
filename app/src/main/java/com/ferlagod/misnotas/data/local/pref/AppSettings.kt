@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Orden de las notas en las listas (las fijadas siempre van primero). */
-enum class SortOrder { MODIFIED_DESC, MODIFIED_ASC, TITLE_ASC, TITLE_DESC }
+enum class SortOrder { MODIFIED_DESC, MODIFIED_ASC, TITLE_ASC, TITLE_DESC, MANUAL }
 
 /** Avisos de ayuda que se muestran una sola vez (hasta que el usuario los cierra). */
 object Hints {
@@ -51,7 +51,11 @@ data class AppSettingsState(
     /** Avisos de [Hints] que el usuario ya ha cerrado. */
     val dismissedHints: Set<String> = emptySet(),
     /** Búsquedas guardadas que se muestran en el inicio, en el orden en que se guardaron. */
-    val savedSearches: List<String> = emptyList()
+    val savedSearches: List<String> = emptyList(),
+    /** Orden manual de las notas (ids), solo en este dispositivo. */
+    val manualNoteOrder: List<String> = emptyList(),
+    /** Orden manual de las carpetas (ids), solo en este dispositivo. */
+    val manualFolderOrder: List<String> = emptyList()
 ) {
     fun showHint(key: String) = key !in dismissedHints
 }
@@ -82,7 +86,9 @@ class AppSettings private constructor(context: Context) {
         welcomeSeeded = prefs.getBoolean(KEY_WELCOME_SEEDED, false),
         templatesFolderId = prefs.getString(KEY_TEMPLATES_FOLDER, null),
         dismissedHints = prefs.getStringSet(KEY_DISMISSED_HINTS, null)?.toSet().orEmpty(),
-        savedSearches = readList(prefs.getString(KEY_SAVED_SEARCHES, null))
+        savedSearches = readList(prefs.getString(KEY_SAVED_SEARCHES, null)),
+        manualNoteOrder = readList(prefs.getString(KEY_NOTE_ORDER, null)),
+        manualFolderOrder = readList(prefs.getString(KEY_FOLDER_ORDER, null))
     )
 
     private fun update(block: SharedPreferences.Editor.() -> Unit) {
@@ -111,6 +117,10 @@ class AppSettings private constructor(context: Context) {
         if (q.isEmpty() || q in _state.value.savedSearches) return
         update { putString(KEY_SAVED_SEARCHES, writeList(_state.value.savedSearches + q)) }
     }
+
+    fun setManualNoteOrder(ids: List<String>) = update { putString(KEY_NOTE_ORDER, writeList(ids)) }
+
+    fun setManualFolderOrder(ids: List<String>) = update { putString(KEY_FOLDER_ORDER, writeList(ids)) }
 
     fun removeSavedSearch(query: String) =
         update { putString(KEY_SAVED_SEARCHES, writeList(_state.value.savedSearches - query)) }
@@ -147,6 +157,8 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_WELCOME_SEEDED = "welcome_seeded"
         private const val KEY_DISMISSED_HINTS = "dismissed_hints"
         private const val KEY_SAVED_SEARCHES = "saved_searches"
+        private const val KEY_NOTE_ORDER = "manual_note_order"
+        private const val KEY_FOLDER_ORDER = "manual_folder_order"
 
         /** Días que una nota permanece en la papelera antes del vaciado automático. */
         const val TRASH_RETENTION_DAYS = 30

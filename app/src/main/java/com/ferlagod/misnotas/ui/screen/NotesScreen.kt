@@ -39,6 +39,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Lock
@@ -148,6 +154,8 @@ class NotesActions(
     val onSortOrderChange: (SortOrder) -> Unit,
     val onSetArchived: (Collection<String>, Boolean) -> Unit,
     val onSaveSearch: (String) -> Unit = {},
+    /** Nuevo orden manual de las notas de esta vista (tras arrastrar una). */
+    val onReorder: (List<String>) -> Unit = {},
     val onBack: () -> Unit,
     val onOpenNote: (noteId: String?) -> Unit,
     val onTogglePin: (NoteEntity) -> Unit,
@@ -215,8 +223,20 @@ fun NotesScreen(
     }
 
     val searchTerms = remember(searchQuery) { SearchQuery.parse(searchQuery).highlights }
-    val pinnedNotes = if (isTrashView) emptyList() else notes.filter { it.isPinned }
-    val otherNotes = if (isTrashView) notes else notes.filter { !it.isPinned }
+    // Orden manual: mantener pulsada una nota y arrastrarla. Mientras dura el arrastre la lista
+    // se reordena aquí; al soltar se guarda el orden.
+    val manualMode = sortOrder == SortOrder.MANUAL && !isTrashView && searchQuery.isBlank()
+    var dragOrder by remember { mutableStateOf<List<String>?>(null) }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragPointer by remember { mutableStateOf(Offset.Zero) }
+    var dragGrab by remember { mutableStateOf(Offset.Zero) }
+    var dragDistance by remember { mutableFloatStateOf(0f) }
+    val shownNotes = dragOrder?.let { order ->
+        val byId = notes.associateBy { it.id }
+        order.mapNotNull { byId[it] } + notes.filter { it.id !in order }
+    } ?: notes
+    val pinnedNotes = if (isTrashView) emptyList() else shownNotes.filter { it.isPinned }
+    val otherNotes = if (isTrashView) shownNotes else shownNotes.filter { !it.isPinned }
     val showSections = pinnedNotes.isNotEmpty() && otherNotes.isNotEmpty()
 
     fun toggleSelection(id: String) {
@@ -392,6 +412,62 @@ fun NotesScreen(
             }
         } else {
             val gridState = rememberLazyStaggeredGridState()
+            val dragSlop = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+            fun dragModifier(note: NoteEntity): Modifier = if (!manualMode || selectionMode) Modifier else Modifier
+                .zIndex(if (draggingId == note.id) 1f else 0f)
+                .pointerInput(note.id) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { start ->
+                            val info = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == note.id } ?: return@detectDragGesturesAfterLongPress
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            draggingId = note.id
+                            dragOrder = notes.map { it.id }
+                            dragGrab = start
+                            dragPointer = Offset(info.offset.x.toFloat(), info.offset.y.toFloat()) + start
+                            dragDistance = 0f
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            dragPointer += amount
+                            dragDistance += amount.getDistance()
+                            val order = dragOrder ?: return@detectDragGesturesAfterLongPress
+                            val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                                info.key != note.id && info.key is String && (info.key as String) in order &&
+                                    dragPointer.x in info.offset.x.toFloat()..(info.offset.x + info.size.width).toFloat() &&
+                                    dragPointer.y in info.offset.y.toFloat()..(info.offset.y + info.size.height).toFloat()
+                            } ?: return@detectDragGesturesAfterLongPress
+                            val targetNote = notes.firstOrNull { it.id == target.key } ?: return@detectDragGesturesAfterLongPress
+                            // Las fijadas y las demás se ordenan cada una en su sección.
+                            if (targetNote.isPinned == note.isPinned) {
+                                dragOrder = com.ferlagod.misnotas.util.ManualOrder.moveTo(order, note.id, targetNote.id)
+                            }
+                        },
+                        onDragEnd = {
+                            val order = dragOrder
+                            if (dragDistance < dragSlop) {
+                                // Pulsación larga sin arrastrar: selecciona, como en el resto de órdenes.
+                                toggleSelection(note.id)
+                            } else if (order != null) {
+                                actions.onReorder(order)
+                            }
+                            draggingId = null
+                            dragOrder = null
+                        },
+                        onDragCancel = { draggingId = null; dragOrder = null }
+                    )
+                }
+                .graphicsLayer {
+                    if (draggingId == note.id) {
+                        val info = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == note.id }
+                        if (info != null) {
+                            translationX = dragPointer.x - dragGrab.x - info.offset.x
+                            translationY = dragPointer.y - dragGrab.y - info.offset.y
+                        }
+                        shadowElevation = 8.dp.toPx()
+                        scaleX = 1.03f
+                        scaleY = 1.03f
+                    }
+                }
             LazyVerticalStaggeredGrid(
                 columns = if (isGridLayout) StaggeredGridCells.Adaptive(160.dp) else StaggeredGridCells.Fixed(1),
                 state = gridState,
@@ -419,7 +495,7 @@ fun NotesScreen(
                         }
                     }
                     items(pinnedNotes, key = { it.id }) { note ->
-                        NoteCardItem(note, foldersMap, isDark, isTrashView, selectedIds, searchTerms, actions, ::toggleSelection, note.id == activeNoteId) {
+                        NoteCardItem(note, foldersMap, isDark, isTrashView, selectedIds, searchTerms, actions, ::toggleSelection, note.id == activeNoteId, dragModifier(note), longPressSelects = !manualMode) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             toggleSelection(note.id)
                         }
@@ -432,7 +508,7 @@ fun NotesScreen(
                         }
                     }
                     items(otherNotes, key = { it.id }) { note ->
-                        NoteCardItem(note, foldersMap, isDark, isTrashView, selectedIds, searchTerms, actions, ::toggleSelection, note.id == activeNoteId) {
+                        NoteCardItem(note, foldersMap, isDark, isTrashView, selectedIds, searchTerms, actions, ::toggleSelection, note.id == activeNoteId, dragModifier(note), longPressSelects = !manualMode) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             toggleSelection(note.id)
                         }
@@ -518,6 +594,8 @@ private fun LazyStaggeredGridItemScope.NoteCardItem(
     actions: NotesActions,
     onToggleSelection: (String) -> Unit,
     isActive: Boolean,
+    dragModifier: Modifier = Modifier,
+    longPressSelects: Boolean = true,
     onLongPress: () -> Unit
 ) {
     val selectionMode = selectedIds.isNotEmpty()
@@ -541,7 +619,8 @@ private fun LazyStaggeredGridItemScope.NoteCardItem(
         onDelete = { actions.onTrash(listOf(note.id)) },
         onRestore = { actions.onRestore(listOf(note.id)) },
         onDeletePermanently = { actions.onDeletePermanently(listOf(note.id)) },
-        modifier = Modifier.animateItem()
+        longPressEnabled = longPressSelects,
+        modifier = Modifier.animateItem().then(dragModifier)
     )
 }
 
@@ -638,6 +717,7 @@ fun SortOrder.labelRes(): Int = when (this) {
     SortOrder.MODIFIED_ASC -> R.string.sort_modified_asc
     SortOrder.TITLE_ASC -> R.string.sort_title_asc
     SortOrder.TITLE_DESC -> R.string.sort_title_desc
+    SortOrder.MANUAL -> R.string.sort_manual
 }
 
 @Composable
@@ -820,7 +900,9 @@ fun NoteCard(
     onRestore: () -> Unit,
     onDeletePermanently: () -> Unit,
     modifier: Modifier = Modifier,
-    isActive: Boolean = false
+    isActive: Boolean = false,
+    /** En orden manual la pulsación larga es para arrastrar (lo gestiona quien llama). */
+    longPressEnabled: Boolean = true
 ) {
     val noteColor = NoteColor.fromKey(note.color)
     val cardBackground = noteColor.toCardBackground(isDark)
@@ -847,7 +929,7 @@ fun NoteCard(
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
-                onLongClick = onLongClick
+                onLongClick = if (longPressEnabled) onLongClick else null
             )
     ) {
         Column(modifier = Modifier.padding(14.dp)) {

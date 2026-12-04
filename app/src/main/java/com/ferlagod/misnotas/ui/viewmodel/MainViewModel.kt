@@ -257,9 +257,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         combine(allActiveNotes, trashNotes, ::Pair),
         _currentFilter,
         _searchQuery,
-        settings.map { it.sortOrder }.distinctUntilChanged(),
+        settings.map { it.sortOrder to it.manualNoteOrder }.distinctUntilChanged(),
         searchIndex
-    ) { (activeNotes, trashList), filter, query, sortOrder, index ->
+    ) { (activeNotes, trashList), filter, query, (sortOrder, manualOrder), index ->
         fun entry(note: NoteEntity) = index[note.id] ?: searchEntry(note)
         val visible = activeNotes.filter { !it.isArchived }
         val filtered = when (filter) {
@@ -276,6 +276,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             parsed.matches(e.haystack, e.tagKeys)
         }
         if (filter is NotesFilter.Trash) matching.sortedByDescending { it.updatedAt }
+        else if (sortOrder == SortOrder.MANUAL) {
+            // Lo que aún no tiene sitio (notas nuevas o recibidas) va delante, lo más reciente primero.
+            val pos = com.ferlagod.misnotas.util.ManualOrder.positions(manualOrder)
+            matching.sortedWith(
+                compareByDescending<NoteEntity> { it.isPinned }
+                    .thenBy { pos[it.id] ?: -1 }
+                    .thenByDescending { it.updatedAt }
+            )
+        }
         else matching.sortedWith(compareByDescending<NoteEntity> { it.isPinned }.then(sortOrder.comparator()))
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -347,6 +356,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissHint(key: String) = appSettings.dismissHint(key)
 
     fun saveSearch(query: String) = appSettings.addSavedSearch(query)
+
+    /** Guarda el nuevo orden manual de las notas de una vista (tras arrastrar una). */
+    fun setManualNoteOrder(viewOrder: List<String>) {
+        val current = settings.value.manualNoteOrder
+        // Se parte del orden con que se ven todas, para que las que no tenían sitio lo conserven.
+        val base = if (current.isEmpty()) displayedNotes.value.map { it.id } else current
+        appSettings.setManualNoteOrder(com.ferlagod.misnotas.util.ManualOrder.merge(base, viewOrder))
+    }
+
+    /** Sube o baja una carpeta entre sus hermanas (orden manual). */
+    fun moveFolder(folderId: String, up: Boolean) {
+        val folders = allFolders.value
+        val comparator = com.ferlagod.misnotas.data.local.model.FolderTree.manualComparator(settings.value.manualFolderOrder)
+        val folder = folders.firstOrNull { it.id == folderId } ?: return
+        val siblings = folders.filter { it.parentId == folder.parentId }.sortedWith(comparator).map { it.id }
+        val swapped = com.ferlagod.misnotas.util.ManualOrder.swapWithNeighbour(siblings, folderId, up) ?: return
+        // Orden completo: cada grupo de hermanas en su orden, con el grupo cambiado.
+        val groups = folders.groupBy { it.parentId }.mapValues { (_, list) -> list.sortedWith(comparator).map { it.id } }
+            .toMutableMap()
+        groups[folder.parentId] = swapped
+        appSettings.setManualFolderOrder(groups.values.flatten())
+    }
 
     fun removeSavedSearch(query: String) = appSettings.removeSavedSearch(query)
 
@@ -1327,7 +1358,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
 /** Comparador de notas para cada criterio de orden. */
 fun SortOrder.comparator(): Comparator<NoteEntity> = when (this) {
-    SortOrder.MODIFIED_DESC -> compareByDescending { it.updatedAt }
+    SortOrder.MODIFIED_DESC, SortOrder.MANUAL -> compareByDescending { it.updatedAt }
     SortOrder.MODIFIED_ASC -> compareBy { it.updatedAt }
     SortOrder.TITLE_ASC -> compareBy<NoteEntity, String>(String.CASE_INSENSITIVE_ORDER) {
         it.title.ifBlank { markdownPreview(it.content, maxLines = 1) }

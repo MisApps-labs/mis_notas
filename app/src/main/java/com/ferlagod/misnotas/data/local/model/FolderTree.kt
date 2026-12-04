@@ -64,5 +64,12 @@ object FolderTree {
         return result
     }
 
+    /** Orden manual (por posición en [order]) y, para las que no están, por nombre al final. */
+    fun manualComparator(order: List<String>): Comparator<FolderEntity> {
+        if (order.isEmpty()) return byName
+        val pos = order.withIndex().associate { it.value to it.index }
+        return compareBy<FolderEntity> { pos[it.id] ?: Int.MAX_VALUE }.then(byName)
+    }
+
     private val byName = compareBy<FolderEntity, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
 }

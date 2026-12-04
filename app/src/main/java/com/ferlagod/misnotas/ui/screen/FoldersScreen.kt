@@ -39,6 +39,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.automirrored.rounded.Note
@@ -141,6 +143,8 @@ fun FoldersScreen(
     trashNotesCount: Int,
     tags: List<TagCount>,
     savedSearches: List<String> = emptyList(),
+    manualFolderOrder: List<String> = emptyList(),
+    onMoveFolder: (id: String, up: Boolean) -> Unit = { _, _ -> },
     onRemoveSavedSearch: (String) -> Unit = {},
     syncState: SyncState,
     snackbarHostState: SnackbarHostState,
@@ -171,7 +175,7 @@ fun FoldersScreen(
     var folderToDelete by remember { mutableStateOf<FolderEntity?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
 
-    val tree = remember(folders) { FolderTree.flatten(folders) }
+    val tree = remember(folders, manualFolderOrder) { FolderTree.flatten(folders, FolderTree.manualComparator(manualFolderOrder)) }
     val countByFolder = remember(notes) { notes.groupingBy { it.folderId }.eachCount() }
 
     // Arrastrar una carpeta (tras mantenerla pulsada) sobre otra la mete dentro; sobre la
@@ -481,7 +485,9 @@ fun FoldersScreen(
                                         showCreateFolderDialog = true
                                     },
                                     onEdit = { folderToEdit = folder },
-                                    onDelete = { folderToDelete = folder }
+                                    onDelete = { folderToDelete = folder },
+                                    onMoveUp = { onMoveFolder(folder.id, true) },
+                                    onMoveDown = { onMoveFolder(folder.id, false) }
                                 )
                                 if (index < tree.lastIndex && !isDragged && !isDropTarget) RowDivider(start = (58 + level * 18).dp)
                             }
@@ -786,7 +792,9 @@ private fun FolderRow(
     onClick: () -> Unit,
     onAddSubfolder: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {}
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -832,6 +840,22 @@ private fun FolderRow(
                     onClick = {
                         showMenu = false
                         onEdit()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.task_move_up)) },
+                    leadingIcon = { Icon(Icons.Rounded.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        showMenu = false
+                        onMoveUp()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.task_move_down)) },
+                    leadingIcon = { Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        showMenu = false
+                        onMoveDown()
                     }
                 )
                 DropdownMenuItem(

@@ -493,4 +493,5 @@
     <string name="save_search">Salva ricerca</string>
     <string name="search_saved">Ricerca salvata</string>
     <string name="remove_saved_search">Rimuovi ricerca salvata</string>
+    <string name="sort_manual">Manuale (tieni premuto e trascina)</string>
 </resources>

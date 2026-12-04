@@ -448,6 +448,8 @@ private fun AppNavigationHost(
                 tags = allTags,
                 savedSearches = settings.savedSearches,
                 onRemoveSavedSearch = viewModel::removeSavedSearch,
+                manualFolderOrder = settings.manualFolderOrder,
+                onMoveFolder = viewModel::moveFolder,
                 syncState = syncState,
                 snackbarHostState = snackbarHostState,
                 onSelectFilter = { filter ->
@@ -574,6 +576,7 @@ private fun AppNavigationHost(
                                 onSortOrderChange = viewModel::setSortOrder,
                                 onSetArchived = viewModel::setNotesArchived,
                                 onSaveSearch = viewModel::saveSearch,
+                                onReorder = viewModel::setManualNoteOrder,
                                 onBack = { navController.popBackStack() },
                                 onOpenNote = { noteId ->
                                     if (twoPane) {
