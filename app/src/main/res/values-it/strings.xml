@@ -499,4 +499,6 @@
     <string name="note_widget_description">Una nota nella schermata Home; spunta le attività senza aprire l’app.</string>
     <string name="note_widget_pick">Scegli la nota del widget</string>
     <string name="note_widget_missing">La nota non esiste più. Tieni premuto il widget per sceglierne un’altra.</string>
+    <string name="fmt_dictate">Detta</string>
+    <string name="dictation_unavailable">Questo dispositivo non ha il riconoscimento vocale.</string>
 </resources>

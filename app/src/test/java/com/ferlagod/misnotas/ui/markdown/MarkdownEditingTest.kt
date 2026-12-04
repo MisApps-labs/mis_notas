@@ -82,6 +82,17 @@ class MarkdownEditingTest {
         assertNull(type("- ", 2, '1'))
     }
 
+    // --- Inicio de frase (dictado) ---
+
+    @Test
+    fun detectsSentenceStarts() {
+        assertEquals(true, startsSentence(""))
+        assertEquals(true, startsSentence("Hola. "))
+        assertEquals(true, startsSentence("uno\n"))
+        assertEquals(true, startsSentence("a\n- [ ] "))
+        assertEquals(false, startsSentence("hola "))
+    }
+
     // --- Sangría ---
 
     @Test

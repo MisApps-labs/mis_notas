@@ -260,6 +260,19 @@ fun capitalizeListItemStart(oldText: String, newText: String, cursor: Int): Text
 
 private val OPENING_THEN_X = Regex("""[¿¡"'«“(\[]*x""")
 
+/**
+ * ¿Lo que se escriba tras [before] empieza frase? Sí al principio del texto, tras un punto, una
+ * exclamación, una interrogación o un salto de línea, y al principio de un elemento de lista.
+ */
+fun startsSentence(before: String): Boolean {
+    val trimmed = before.trimEnd()
+    if (trimmed.isEmpty() || trimmed.last() in ".!?") return true
+    if (before.endsWith("\n")) return true
+    val lineStart = before.lastIndexOf('\n') + 1
+    val line = before.substring(lineStart)
+    return line.isNotBlank() && LIST_ITEM.matchEntire(line + "x")?.groupValues?.get(5) == "x"
+}
+
 /** Número de tareas hechas y totales de una nota (para la barra de progreso de las tarjetas). */
 fun taskProgress(markdown: String): Pair<Int, Int> {
     var done = 0

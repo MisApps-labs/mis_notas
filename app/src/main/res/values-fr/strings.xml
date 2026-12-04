@@ -499,4 +499,6 @@
     <string name="note_widget_description">Une note sur l’écran d’accueil ; cochez ses tâches sans ouvrir l’app.</string>
     <string name="note_widget_pick">Choisissez la note du widget</string>
     <string name="note_widget_missing">Cette note n’existe plus. Maintenez le widget appuyé pour en choisir une autre.</string>
+    <string name="fmt_dictate">Dicter</string>
+    <string name="dictation_unavailable">Aucune reconnaissance vocale sur cet appareil.</string>
 </resources>

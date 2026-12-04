@@ -49,6 +49,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Archive
@@ -192,6 +193,7 @@ import com.ferlagod.misnotas.ui.markdown.TextEdit
 import com.ferlagod.misnotas.ui.markdown.capitalizeListItemStart
 import com.ferlagod.misnotas.ui.markdown.continueList
 import com.ferlagod.misnotas.ui.markdown.indentLines
+import com.ferlagod.misnotas.ui.markdown.startsSentence
 import com.ferlagod.misnotas.ui.markdown.insertAtCursor
 import com.ferlagod.misnotas.ui.markdown.markdownPlainText
 import com.ferlagod.misnotas.ui.markdown.toggleLinePrefix
@@ -721,6 +723,28 @@ fun NoteEditorScreen(
         }
     }
 
+    // Dictado: el reconocimiento de voz del sistema devuelve el texto y se escribe en el cursor.
+    val dictationUnavailable = stringResource(R.string.dictation_unavailable)
+    val dictationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrBlank()) {
+            val before = textValue.text.substring(0, textValue.selection.min)
+            val lead = if (before.isEmpty() || before.last().isWhitespace()) "" else " "
+            val phrase = if (startsSentence(before)) spoken.replaceFirstChar { it.uppercase() } else spoken
+            insert(lead + phrase)
+        }
+    }
+    fun startDictation() {
+        val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+        try {
+            dictationLauncher.launch(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(context, dictationUnavailable, Toast.LENGTH_LONG).show()
+        }
+    }
+
     val fileTooLarge = stringResource(R.string.attachment_too_large, (AttachmentStore.MAX_FILE_BYTES / (1024 * 1024)).toInt())
     val filePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -1039,7 +1063,8 @@ fun NoteEditorScreen(
                         photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
                     onFile = { filePickerLauncher.launch(arrayOf("*/*")) },
-                    onNoteLink = { showNoteLinkPicker = true }
+                    onNoteLink = { showNoteLinkPicker = true },
+                    onDictate = { startDictation() }
                 )
                 }
             }
@@ -1676,7 +1701,8 @@ private fun FormattingToolbar(
     onRule: () -> Unit,
     onImage: () -> Unit,
     onFile: () -> Unit,
-    onNoteLink: () -> Unit
+    onNoteLink: () -> Unit,
+    onDictate: () -> Unit = {}
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val isHeading = activeBlock == LinePrefix.HEADING1 || activeBlock == LinePrefix.HEADING2 || activeBlock == LinePrefix.HEADING3
@@ -1727,6 +1753,7 @@ private fun FormattingToolbar(
             ToolbarButton(Icons.AutoMirrored.Rounded.FormatIndentDecrease, stringResource(R.string.fmt_outdent), primary, onOutdent)
             ToolbarButton(Icons.AutoMirrored.Rounded.FormatIndentIncrease, stringResource(R.string.fmt_indent), primary, onIndent)
             ToolbarDivider()
+            ToolbarButton(Icons.Rounded.Mic, stringResource(R.string.fmt_dictate), primary, onDictate)
             ToolbarButton(Icons.Rounded.Image, stringResource(R.string.fmt_image), primary, onImage)
             ToolbarButton(Icons.Rounded.AttachFile, stringResource(R.string.fmt_file), primary, onFile)
             ToolbarButton(Icons.Rounded.Link, stringResource(R.string.fmt_link), primary, onLink, active = InlineKind.LINK in activeInline)

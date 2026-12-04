@@ -482,4 +482,6 @@
     <string name="note_widget_description">Eine Notiz auf dem Startbildschirm; hake Aufgaben ab, ohne die App zu öffnen.</string>
     <string name="note_widget_pick">Notiz für das Widget wählen</string>
     <string name="note_widget_missing">Diese Notiz gibt es nicht mehr. Halte das Widget gedrückt, um eine andere zu wählen.</string>
+    <string name="fmt_dictate">Diktieren</string>
+    <string name="dictation_unavailable">Auf diesem Gerät gibt es keine Spracherkennung.</string>
 </resources>
