@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -112,6 +114,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -119,6 +125,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -338,6 +345,8 @@ fun NoteEditorScreen(
 
     val history = remember { EditHistory() }
     val bodyFocus = remember { FocusRequester() }
+    val bodyBringIntoView = remember { BringIntoViewRequester() }
+    var bodyFocused by remember { mutableStateOf(false) }
 
     // Versión de la nota tal como se cargó (o se recibió de otro dispositivo sin haberla tocado).
     var baseTitle by rememberSaveable { mutableStateOf("") }
@@ -422,6 +431,23 @@ fun NoteEditorScreen(
             delay(150)
             runCatching { bodyFocus.requestFocus() }
         }
+    }
+
+    // Al abrirse el teclado (o al mover el cursor) la línea donde se escribe queda a la vista y
+    // no tapada por el teclado y la barra de formato. Se espera a que la animación del teclado
+    // se asiente: cada fotograma cambia su altura y relanza el efecto.
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    val cursorMargin = with(LocalDensity.current) { 32.dp.toPx() }
+    LaunchedEffect(imeBottom, textValue.selection, bodyFocused, isReadingMode) {
+        if (!bodyFocused || isReadingMode) return@LaunchedEffect
+        delay(80)
+        val layout = bodyLayout ?: return@LaunchedEffect
+        val displayLength = layout.layoutInput.text.length
+        val display = docCache.get(textValue.text).mapping.toDisplay(textValue.selection.end).coerceIn(0, displayLength)
+        val cursor = layout.getCursorRect(display)
+        bodyBringIntoView.bringIntoView(
+            Rect(cursor.left, cursor.top - cursorMargin, cursor.right, cursor.bottom + cursorMargin)
+        )
     }
 
     fun close() {
@@ -997,6 +1023,8 @@ fun NoteEditorScreen(
                             .fillMaxWidth()
                             .heightIn(min = 350.dp)
                             .focusRequester(bodyFocus)
+                            .bringIntoViewRequester(bodyBringIntoView)
+                            .onFocusChanged { bodyFocused = it.isFocused }
                             .pointerInput(Unit) {
                                 // Se observa el toque sin consumirlo: el cursor se coloca igual.
                                 awaitEachGesture {
