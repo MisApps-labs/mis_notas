@@ -49,6 +49,15 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 .enqueueUniquePeriodicWork(UNIQUE_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
+        /** Sincroniza en cuanto haya conexión (p. ej. tras marcar una tarea desde el widget). */
+        fun syncNow(context: Context) {
+            val request = androidx.work.OneTimeWorkRequestBuilder<SyncWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork("misnotas-sync-now", androidx.work.ExistingWorkPolicy.REPLACE, request)
+        }
+
         fun cancel(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_NAME)
         }

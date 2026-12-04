@@ -478,4 +478,8 @@
     <string name="remove_saved_search">Gespeicherte Suche entfernen</string>
     <string name="sort_manual">Manuell (gedrückt halten und ziehen)</string>
     <string name="process_text_label">Zu Mis Notas hinzufügen</string>
+    <string name="note_widget_label">Mis Notas · Notiz</string>
+    <string name="note_widget_description">Eine Notiz auf dem Startbildschirm; hake Aufgaben ab, ohne die App zu öffnen.</string>
+    <string name="note_widget_pick">Notiz für das Widget wählen</string>
+    <string name="note_widget_missing">Diese Notiz gibt es nicht mehr. Halte das Widget gedrückt, um eine andere zu wählen.</string>
 </resources>

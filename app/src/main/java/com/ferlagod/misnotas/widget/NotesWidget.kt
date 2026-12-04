@@ -168,6 +168,7 @@ class NotesWidget : GlanceAppWidget() {
                 pending = scope.launch {
                     delay(1_500)
                     runCatching { NotesWidget().updateAll(app) }
+                    NoteWidget.updateAll(app)
                 }
             }
         }

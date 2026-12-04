@@ -495,4 +495,8 @@
     <string name="remove_saved_search">Supprimer la recherche enregistrée</string>
     <string name="sort_manual">Manuel (maintenir et glisser)</string>
     <string name="process_text_label">Ajouter à Mis Notas</string>
+    <string name="note_widget_label">Mis Notas · Note</string>
+    <string name="note_widget_description">Une note sur l’écran d’accueil ; cochez ses tâches sans ouvrir l’app.</string>
+    <string name="note_widget_pick">Choisissez la note du widget</string>
+    <string name="note_widget_missing">Cette note n’existe plus. Maintenez le widget appuyé pour en choisir une autre.</string>
 </resources>

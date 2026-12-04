@@ -495,4 +495,8 @@
     <string name="remove_saved_search">Quitar búsqueda guardada</string>
     <string name="sort_manual">Manual (mantén pulsada y arrastra)</string>
     <string name="process_text_label">Añadir a Mis Notas</string>
+    <string name="note_widget_label">Mis Notas · Nota</string>
+    <string name="note_widget_description">Una nota en tu pantalla de inicio; marca sus tareas sin abrir la app.</string>
+    <string name="note_widget_pick">Elige la nota del widget</string>
+    <string name="note_widget_missing">La nota ya no existe. Mantén pulsado el widget para elegir otra.</string>
 </resources>

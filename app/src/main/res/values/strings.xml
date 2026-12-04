@@ -479,4 +479,8 @@
     <string name="remove_saved_search">Remove saved search</string>
     <string name="sort_manual">Manual (hold and drag)</string>
     <string name="process_text_label">Add to Mis Notas</string>
+    <string name="note_widget_label">Mis Notas · Note</string>
+    <string name="note_widget_description">One note on your home screen; tick its tasks without opening the app.</string>
+    <string name="note_widget_pick">Choose the note for the widget</string>
+    <string name="note_widget_missing">This note no longer exists. Touch and hold the widget to choose another one.</string>
 </resources>
