@@ -307,7 +307,8 @@ fun NoteEditorScreen(
     knownTags: List<String> = emptyList(),
     /** Recordatorios (id de nota -> instante) y cómo cambiar el de esta nota (null = quitarlo). */
     reminders: Map<String, Long> = emptyMap(),
-    onSetReminder: (noteId: String, triggerAt: Long?) -> Unit = { _, _ -> },
+    reminderRepeats: Map<String, Int> = emptyMap(),
+    onSetReminder: (noteId: String, triggerAt: Long?, repeat: Int) -> Unit = { _, _, _ -> },
     /**
      * Otro dispositivo mandó la nota a la papelera mientras estaba abierta. Con [keepEdits]
      * el editor tenía cambios y la nota se restaura para no perderlos; si no, el editor se cierra.
@@ -336,6 +337,7 @@ fun NoteEditorScreen(
     // Id estable: una nota nueva conserva el mismo id en todos los guardados.
     val stableId = rememberSaveable { noteId ?: UUID.randomUUID().toString() }
     val reminderAt = reminders[stableId]
+    val reminderRepeat = reminderRepeats[stableId] ?: 0
 
     var title by rememberSaveable { mutableStateOf("") }
     var textValue by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
@@ -799,7 +801,8 @@ fun NoteEditorScreen(
                         )
                         if (reminderAt != null) {
                             Text(
-                                text = "🔔 " + formatReminder(reminderAt),
+                                text = "🔔 " + formatReminder(reminderAt) +
+                                    (if (reminderRepeat != 0) " · " + stringResource(repeatLabel(reminderRepeat)) else ""),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = primary,
                                 maxLines = 1,
@@ -1364,9 +1367,10 @@ fun NoteEditorScreen(
     if (showReminder) {
         ReminderDialog(
             current = reminderAt,
-            onConfirm = { at ->
+            currentRepeat = reminderRepeat,
+            onConfirm = { at, repeat ->
                 showReminder = false
-                onSetReminder(stableId, at)
+                onSetReminder(stableId, at, repeat)
                 if (at != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
                     !com.ferlagod.misnotas.reminder.Reminders.canNotify(context)
                 ) {

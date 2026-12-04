@@ -486,4 +486,10 @@
     <string name="dictation_unavailable">Auf diesem Gerät gibt es keine Spracherkennung.</string>
     <string name="view_raw_markdown">Markdown-Quelltext anzeigen</string>
     <string name="view_formatted">Formatiert anzeigen</string>
+    <string name="reminder_repeat">Wiederholen</string>
+    <string name="repeat_none">Einmal</string>
+    <string name="repeat_daily">Täglich</string>
+    <string name="repeat_weekly">Wöchentlich</string>
+    <string name="repeat_monthly">Monatlich</string>
+    <string name="repeat_yearly">Jährlich</string>
 </resources>

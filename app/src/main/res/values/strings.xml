@@ -487,4 +487,10 @@
     <string name="dictation_unavailable">There’s no speech recognition on this device.</string>
     <string name="view_raw_markdown">View Markdown source</string>
     <string name="view_formatted">View formatted</string>
+    <string name="reminder_repeat">Repeat</string>
+    <string name="repeat_none">Once</string>
+    <string name="repeat_daily">Every day</string>
+    <string name="repeat_weekly">Every week</string>
+    <string name="repeat_monthly">Every month</string>
+    <string name="repeat_yearly">Every year</string>
 </resources>

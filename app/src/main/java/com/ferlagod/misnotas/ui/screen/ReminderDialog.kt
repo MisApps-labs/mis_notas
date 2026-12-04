@@ -22,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.ferlagod.misnotas.R
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
+import com.ferlagod.misnotas.data.local.entity.ReminderRepeat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -34,7 +37,8 @@ import java.util.TimeZone
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReminderDialog(current: Long?, onConfirm: (Long?) -> Unit, onDismiss: () -> Unit) {
+fun ReminderDialog(current: Long?, currentRepeat: Int = 0, onConfirm: (Long?, Int) -> Unit, onDismiss: () -> Unit) {
+    var repeat by remember { mutableStateOf(currentRepeat) }
     val initial = remember {
         Calendar.getInstance().apply {
             if (current != null) timeInMillis = current
@@ -69,7 +73,7 @@ fun ReminderDialog(current: Long?, onConfirm: (Long?) -> Unit, onDismiss: () -> 
             },
             dismissButton = {
                 if (current != null) {
-                    TextButton(onClick = { onConfirm(null) }) { Text(stringResource(R.string.reminder_remove)) }
+                    TextButton(onClick = { onConfirm(null, 0) }) { Text(stringResource(R.string.reminder_remove)) }
                 } else {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                 }
@@ -81,7 +85,23 @@ fun ReminderDialog(current: Long?, onConfirm: (Long?) -> Unit, onDismiss: () -> 
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.reminder_title)) },
-            text = { TimePicker(state = timeState) },
+            text = {
+                Column {
+                    TimePicker(state = timeState)
+                    Text(stringResource(R.string.reminder_repeat), style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                    ) {
+                        for (option in ReminderRepeat.ALL) {
+                            androidx.compose.material3.FilterChip(
+                                selected = repeat == option,
+                                onClick = { repeat = option },
+                                label = { Text(stringResource(repeatLabel(option))) }
+                            )
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = dateState.selectedDateMillis ?: 0L }
@@ -89,12 +109,21 @@ fun ReminderDialog(current: Long?, onConfirm: (Long?) -> Unit, onDismiss: () -> 
                         clear()
                         set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH), timeState.hour, timeState.minute)
                     }.timeInMillis
-                    onConfirm(at)
+                    onConfirm(at, repeat)
                 }) { Text(stringResource(R.string.save)) }
             },
             dismissButton = { TextButton(onClick = { pickingTime = false }) { Text(stringResource(R.string.cd_back)) } }
         )
     }
+}
+
+/** Texto de cada repetición de un recordatorio. */
+fun repeatLabel(repeat: Int): Int = when (repeat) {
+    ReminderRepeat.DAILY -> R.string.repeat_daily
+    ReminderRepeat.WEEKLY -> R.string.repeat_weekly
+    ReminderRepeat.MONTHLY -> R.string.repeat_monthly
+    ReminderRepeat.YEARLY -> R.string.repeat_yearly
+    else -> R.string.repeat_none
 }
 
 fun formatReminder(time: Long): String {

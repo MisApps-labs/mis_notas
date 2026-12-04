@@ -724,6 +724,7 @@ private fun EditorHost(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val reminders by viewModel.reminders.collectAsStateWithLifecycle()
+    val reminderRepeats by viewModel.reminderRepeats.collectAsStateWithLifecycle()
     val allNotes by viewModel.allActiveNotes.collectAsStateWithLifecycle()
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val knownTags by viewModel.allTags.collectAsStateWithLifecycle()
@@ -793,6 +794,7 @@ private fun EditorHost(
         onRestoreRevision = viewModel::prepareRestore,
         onDeleteRevision = viewModel::deleteRevision,
         reminders = reminders,
+        reminderRepeats = reminderRepeats,
         onOpenNoteLink = { target -> scope.launch { onOpenNote(viewModel.resolveNoteLink(target)) } },
         observeBacklinks = viewModel::observeBacklinks,
         linkableNotes = allNotes,

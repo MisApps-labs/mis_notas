@@ -503,4 +503,10 @@
     <string name="dictation_unavailable">Questo dispositivo non ha il riconoscimento vocale.</string>
     <string name="view_raw_markdown">Mostra Markdown sorgente</string>
     <string name="view_formatted">Mostra formattato</string>
+    <string name="reminder_repeat">Ripeti</string>
+    <string name="repeat_none">Una volta</string>
+    <string name="repeat_daily">Ogni giorno</string>
+    <string name="repeat_weekly">Ogni settimana</string>
+    <string name="repeat_monthly">Ogni mese</string>
+    <string name="repeat_yearly">Ogni anno</string>
 </resources>

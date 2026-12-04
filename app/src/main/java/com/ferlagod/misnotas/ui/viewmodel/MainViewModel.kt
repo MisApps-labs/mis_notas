@@ -467,10 +467,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .map { list -> list.associate { it.noteId to it.triggerAt } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    fun setReminder(noteId: String, triggerAt: Long?) {
+    /** Repetición de cada recordatorio (id -> [com.ferlagod.misnotas.data.local.entity.ReminderRepeat]). */
+    val reminderRepeats: StateFlow<Map<String, Int>> = database.reminderDao().allFlow()
+        .map { list -> list.associate { it.noteId to it.repeatMode } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    fun setReminder(noteId: String, triggerAt: Long?, repeat: Int = 0) {
         viewModelScope.launch {
             if (triggerAt == null) Reminders.clear(getApplication(), noteId)
-            else Reminders.set(getApplication(), noteId, triggerAt)
+            else Reminders.set(getApplication(), noteId, triggerAt, repeat)
         }
     }
 

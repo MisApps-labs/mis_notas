@@ -22,6 +22,7 @@ import com.ferlagod.misnotas.MainActivity
 import com.ferlagod.misnotas.R
 import com.ferlagod.misnotas.data.local.AppDatabase
 import com.ferlagod.misnotas.data.local.entity.ReminderEntity
+import com.ferlagod.misnotas.data.local.entity.ReminderRepeat
 import com.ferlagod.misnotas.data.local.pref.AppSettings
 import com.ferlagod.misnotas.data.local.pref.AuthPreferences
 import com.ferlagod.misnotas.ui.markdown.markdownPreview
@@ -41,8 +42,8 @@ object Reminders {
     private const val CHANNEL_ID = "reminders"
     private const val EXTRA_NOTE_ID = "note_id"
 
-    suspend fun set(context: Context, noteId: String, triggerAt: Long) {
-        AppDatabase.getInstance(context).reminderDao().upsert(ReminderEntity(noteId, triggerAt))
+    suspend fun set(context: Context, noteId: String, triggerAt: Long, repeat: Int = ReminderRepeat.NONE) {
+        AppDatabase.getInstance(context).reminderDao().upsert(ReminderEntity(noteId, triggerAt, repeat))
         schedule(context, noteId, triggerAt)
     }
 
@@ -85,7 +86,14 @@ object Reminders {
             schedule(context, noteId, reminder.triggerAt)
             return
         }
-        db.reminderDao().delete(noteId)
+        // Si se repite, se programa el siguiente; si no, se borra.
+        val next = ReminderRepeat.next(reminder.triggerAt, reminder.repeatMode, System.currentTimeMillis())
+        if (next != null) {
+            db.reminderDao().upsert(reminder.copy(triggerAt = next))
+            schedule(context, noteId, next)
+        } else {
+            db.reminderDao().delete(noteId)
+        }
         val note = db.noteDao().getNoteById(noteId)
         if (note == null || note.isDeleted) return
         notify(context, noteId, note.title, if (note.isLocked) "" else note.content)

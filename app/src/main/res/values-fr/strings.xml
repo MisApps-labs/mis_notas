@@ -503,4 +503,10 @@
     <string name="dictation_unavailable">Aucune reconnaissance vocale sur cet appareil.</string>
     <string name="view_raw_markdown">Voir le Markdown brut</string>
     <string name="view_formatted">Voir avec mise en forme</string>
+    <string name="reminder_repeat">Répéter</string>
+    <string name="repeat_none">Une fois</string>
+    <string name="repeat_daily">Chaque jour</string>
+    <string name="repeat_weekly">Chaque semaine</string>
+    <string name="repeat_monthly">Chaque mois</string>
+    <string name="repeat_yearly">Chaque année</string>
 </resources>
