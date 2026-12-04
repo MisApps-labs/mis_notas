@@ -64,6 +64,19 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- «Añadir a Mis Notas» en el menú de selección de texto de cualquier app -->
+        <activity-alias
+            android:name=".AddSelectedText"
+            android:exported="true"
+            android:label="@string/process_text_label"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Recordatorios -->
         <receiver
             android:name=".reminder.ReminderReceiver"

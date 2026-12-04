@@ -478,4 +478,5 @@
     <string name="search_saved">Search saved</string>
     <string name="remove_saved_search">Remove saved search</string>
     <string name="sort_manual">Manual (hold and drag)</string>
+    <string name="process_text_label">Add to Mis Notas</string>
 </resources>

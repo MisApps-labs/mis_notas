@@ -244,7 +244,9 @@ class MainActivity : ComponentActivity() {
     /** Accesos directos y contenido compartido desde otras apps. */
     private fun handleIntent(intent: Intent?) {
         intent ?: return
-        if (appLocked && (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE)) {
+        if (appLocked && (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE ||
+                intent.action == Intent.ACTION_PROCESS_TEXT)
+        ) {
             pendingShare = Intent(intent)
             intent.action = null
             return
@@ -265,6 +267,12 @@ class MainActivity : ComponentActivity() {
                     IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
                 } else null
                 viewModel.createNoteFromShare(subject, text, listOfNotNull(image))
+                intent.action = null
+            }
+            Intent.ACTION_PROCESS_TEXT -> {
+                // Texto seleccionado en otra app («Añadir a Mis Notas»): nota nueva con ese texto.
+                val text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+                viewModel.createNoteFromShare(null, text, emptyList())
                 intent.action = null
             }
             Intent.ACTION_SEND_MULTIPLE -> {

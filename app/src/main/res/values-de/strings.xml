@@ -477,4 +477,5 @@
     <string name="search_saved">Suche gespeichert</string>
     <string name="remove_saved_search">Gespeicherte Suche entfernen</string>
     <string name="sort_manual">Manuell (gedrückt halten und ziehen)</string>
+    <string name="process_text_label">Zu Mis Notas hinzufügen</string>
 </resources>

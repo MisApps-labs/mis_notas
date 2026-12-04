@@ -494,4 +494,5 @@
     <string name="search_saved">Ricerca salvata</string>
     <string name="remove_saved_search">Rimuovi ricerca salvata</string>
     <string name="sort_manual">Manuale (tieni premuto e trascina)</string>
+    <string name="process_text_label">Aggiungi a Mis Notas</string>
 </resources>
