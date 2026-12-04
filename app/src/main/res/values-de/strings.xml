@@ -472,4 +472,8 @@
     <string name="note_locked_message">Entsperre sie mit Fingerabdruck, Gesicht oder Geräte-PIN, um sie zu sehen.</string>
     <string name="note_locked_done">Notiz gesperrt</string>
     <string name="note_unlocked_done">Sperre entfernt</string>
+    <string name="saved_searches">Gespeicherte Suchen</string>
+    <string name="save_search">Suche speichern</string>
+    <string name="search_saved">Suche gespeichert</string>
+    <string name="remove_saved_search">Gespeicherte Suche entfernen</string>
 </resources>

@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Unarchive
@@ -145,6 +147,7 @@ class NotesActions(
     val onToggleLayout: () -> Unit,
     val onSortOrderChange: (SortOrder) -> Unit,
     val onSetArchived: (Collection<String>, Boolean) -> Unit,
+    val onSaveSearch: (String) -> Unit = {},
     val onBack: () -> Unit,
     val onOpenNote: (noteId: String?) -> Unit,
     val onTogglePin: (NoteEntity) -> Unit,
@@ -174,7 +177,9 @@ fun NotesScreen(
     activeNoteId: String? = null,
     /** Mostrar (una sola vez) el aviso de que una pulsación larga selecciona varias notas. */
     showMultiSelectHint: Boolean = false,
-    onDismissMultiSelectHint: () -> Unit = {}
+    onDismissMultiSelectHint: () -> Unit = {},
+    /** Búsquedas ya guardadas (para no ofrecer guardar dos veces la misma). */
+    savedSearches: List<String> = emptyList()
 ) {
     val isDark = isAppInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -318,7 +323,9 @@ fun NotesScreen(
                 SearchField(
                     query = searchQuery,
                     hint = if (isTrashView) stringResource(R.string.search_trash_hint) else stringResource(R.string.search_notes_hint),
-                    onQueryChange = actions.onSearchQueryChange
+                    onQueryChange = actions.onSearchQueryChange,
+                    isSaved = searchQuery.trim() in savedSearches,
+                    onSave = if (isTrashView) null else { { actions.onSaveSearch(searchQuery) } }
                 )
 
                 if (isTrashView) {
@@ -634,7 +641,13 @@ fun SortOrder.labelRes(): Int = when (this) {
 }
 
 @Composable
-private fun SearchField(query: String, hint: String, onQueryChange: (String) -> Unit) {
+private fun SearchField(
+    query: String,
+    hint: String,
+    onQueryChange: (String) -> Unit,
+    isSaved: Boolean = false,
+    onSave: (() -> Unit)? = null
+) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -674,6 +687,16 @@ private fun SearchField(query: String, hint: String, onQueryChange: (String) -> 
                     innerTextField()
                 }
             )
+            if (query.isNotBlank() && onSave != null) {
+                IconButton(onClick = onSave, enabled = !isSaved) {
+                    Icon(
+                        imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkAdd,
+                        contentDescription = stringResource(if (isSaved) R.string.search_saved else R.string.save_search),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(

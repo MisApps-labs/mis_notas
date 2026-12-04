@@ -446,6 +446,8 @@ private fun AppNavigationHost(
                 archivedNotesCount = archivedCount,
                 trashNotesCount = trashNotesCount,
                 tags = allTags,
+                savedSearches = settings.savedSearches,
+                onRemoveSavedSearch = viewModel::removeSavedSearch,
                 syncState = syncState,
                 snackbarHostState = snackbarHostState,
                 onSelectFilter = { filter ->
@@ -565,11 +567,13 @@ private fun AppNavigationHost(
                             activeNoteId = if (twoPane) paneNoteId else null,
                             showMultiSelectHint = settings.showHint(Hints.MULTI_SELECT),
                             onDismissMultiSelectHint = { viewModel.dismissHint(Hints.MULTI_SELECT) },
+                            savedSearches = settings.savedSearches,
                             actions = NotesActions(
                                 onSearchQueryChange = viewModel::setSearchQuery,
                                 onToggleLayout = viewModel::toggleLayoutMode,
                                 onSortOrderChange = viewModel::setSortOrder,
                                 onSetArchived = viewModel::setNotesArchived,
+                                onSaveSearch = viewModel::saveSearch,
                                 onBack = { navController.popBackStack() },
                                 onOpenNote = { noteId ->
                                     if (twoPane) {

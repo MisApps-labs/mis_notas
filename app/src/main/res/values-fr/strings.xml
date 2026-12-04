@@ -489,4 +489,8 @@
     <string name="note_locked_message">Déverrouillez-la avec votre empreinte, votre visage ou le code de l’appareil pour la voir.</string>
     <string name="note_locked_done">Note verrouillée</string>
     <string name="note_unlocked_done">Verrou retiré</string>
+    <string name="saved_searches">Recherches enregistrées</string>
+    <string name="save_search">Enregistrer la recherche</string>
+    <string name="search_saved">Recherche enregistrée</string>
+    <string name="remove_saved_search">Supprimer la recherche enregistrée</string>
 </resources>

@@ -489,4 +489,8 @@
     <string name="note_locked_message">Desbloquéala con tu huella, tu cara o el PIN del dispositivo para verla.</string>
     <string name="note_locked_done">Nota bloqueada</string>
     <string name="note_unlocked_done">Bloqueo quitado</string>
+    <string name="saved_searches">Búsquedas guardadas</string>
+    <string name="save_search">Guardar búsqueda</string>
+    <string name="search_saved">Búsqueda guardada</string>
+    <string name="remove_saved_search">Quitar búsqueda guardada</string>
 </resources>

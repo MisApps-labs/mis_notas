@@ -346,6 +346,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissHint(key: String) = appSettings.dismissHint(key)
 
+    fun saveSearch(query: String) = appSettings.addSavedSearch(query)
+
+    fun removeSavedSearch(query: String) = appSettings.removeSavedSearch(query)
+
     /**
      * Primer arranque: crea una nota fijada que enseña la app usándola (formato, tareas,
      * gestos, copias y cifrado). Solo si no hay nada guardado ni cuenta configurada, para no

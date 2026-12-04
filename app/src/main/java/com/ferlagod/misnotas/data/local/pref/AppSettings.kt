@@ -49,7 +49,9 @@ data class AppSettingsState(
     /** Carpeta cuyas notas se ofrecen como plantillas (null = ninguna). */
     val templatesFolderId: String? = null,
     /** Avisos de [Hints] que el usuario ya ha cerrado. */
-    val dismissedHints: Set<String> = emptySet()
+    val dismissedHints: Set<String> = emptySet(),
+    /** Búsquedas guardadas que se muestran en el inicio, en el orden en que se guardaron. */
+    val savedSearches: List<String> = emptyList()
 ) {
     fun showHint(key: String) = key !in dismissedHints
 }
@@ -79,7 +81,8 @@ class AppSettings private constructor(context: Context) {
         autoBackupFailed = prefs.getBoolean(KEY_AUTO_BACKUP_FAILED, false),
         welcomeSeeded = prefs.getBoolean(KEY_WELCOME_SEEDED, false),
         templatesFolderId = prefs.getString(KEY_TEMPLATES_FOLDER, null),
-        dismissedHints = prefs.getStringSet(KEY_DISMISSED_HINTS, null)?.toSet().orEmpty()
+        dismissedHints = prefs.getStringSet(KEY_DISMISSED_HINTS, null)?.toSet().orEmpty(),
+        savedSearches = readList(prefs.getString(KEY_SAVED_SEARCHES, null))
     )
 
     private fun update(block: SharedPreferences.Editor.() -> Unit) {
@@ -102,6 +105,22 @@ class AppSettings private constructor(context: Context) {
         if (success) putLong(KEY_LAST_AUTO_BACKUP, time)
         putBoolean(KEY_AUTO_BACKUP_FAILED, !success)
     }
+
+    fun addSavedSearch(query: String) {
+        val q = query.trim()
+        if (q.isEmpty() || q in _state.value.savedSearches) return
+        update { putString(KEY_SAVED_SEARCHES, writeList(_state.value.savedSearches + q)) }
+    }
+
+    fun removeSavedSearch(query: String) =
+        update { putString(KEY_SAVED_SEARCHES, writeList(_state.value.savedSearches - query)) }
+
+    private fun readList(json: String?): List<String> = runCatching {
+        val array = org.json.JSONArray(json ?: return emptyList())
+        List(array.length()) { array.getString(it) }
+    }.getOrDefault(emptyList())
+
+    private fun writeList(list: List<String>) = org.json.JSONArray(list).toString()
 
     fun setTemplatesFolder(folderId: String?) = update { putString(KEY_TEMPLATES_FOLDER, folderId) }
 
@@ -127,6 +146,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_AUTO_BACKUP_FAILED = "auto_backup_failed"
         private const val KEY_WELCOME_SEEDED = "welcome_seeded"
         private const val KEY_DISMISSED_HINTS = "dismissed_hints"
+        private const val KEY_SAVED_SEARCHES = "saved_searches"
 
         /** Días que una nota permanece en la papelera antes del vaciado automático. */
         const val TRASH_RETENTION_DAYS = 30

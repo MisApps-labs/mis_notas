@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.automirrored.rounded.Note
 import androidx.compose.material.icons.rounded.Add
@@ -139,6 +140,8 @@ fun FoldersScreen(
     archivedNotesCount: Int = 0,
     trashNotesCount: Int,
     tags: List<TagCount>,
+    savedSearches: List<String> = emptyList(),
+    onRemoveSavedSearch: (String) -> Unit = {},
     syncState: SyncState,
     snackbarHostState: SnackbarHostState,
     onSelectFilter: (NotesFilter) -> Unit,
@@ -331,6 +334,25 @@ fun FoldersScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                if (savedSearches.isNotEmpty()) {
+                    item(key = "saved_searches") {
+                        GroupLabel(stringResource(R.string.saved_searches))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column {
+                                savedSearches.forEachIndexed { index, query ->
+                                    if (index > 0) RowDivider(start = 62.dp)
+                                    SavedSearchRow(query = query, onClick = { onSearch(query) }, onRemove = { onRemoveSavedSearch(query) })
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
                 }
 
                 item(key = FOLDERS_HEADER_KEY) {
@@ -670,6 +692,45 @@ private fun GlobalSearchField(query: String, onQueryChange: (String) -> Unit, on
                     Icon(Icons.Rounded.Clear, contentDescription = stringResource(R.string.cd_clear_search), modifier = Modifier.size(18.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SavedSearchRow(query: String, onClick: () -> Unit, onRemove: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(primary.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(imageVector = Icons.Rounded.Search, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(
+            text = query,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onRemove) {
+            Icon(
+                Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.remove_saved_search),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

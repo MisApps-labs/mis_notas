@@ -473,4 +473,8 @@
     <string name="note_locked_message">Unlock it with your fingerprint, face or device PIN to see it.</string>
     <string name="note_locked_done">Note locked</string>
     <string name="note_unlocked_done">Lock removed</string>
+    <string name="saved_searches">Saved searches</string>
+    <string name="save_search">Save search</string>
+    <string name="search_saved">Search saved</string>
+    <string name="remove_saved_search">Remove saved search</string>
 </resources>
