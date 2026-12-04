@@ -346,6 +346,7 @@ fun NoteEditorScreen(
     val history = remember { EditHistory() }
     val bodyFocus = remember { FocusRequester() }
     val bodyBringIntoView = remember { BringIntoViewRequester() }
+    val editorScroll = rememberScrollState()
     var bodyFocused by remember { mutableStateOf(false) }
 
     // Versión de la nota tal como se cargó (o se recibió de otro dispositivo sin haberla tocado).
@@ -444,6 +445,12 @@ fun NoteEditorScreen(
         val layout = bodyLayout ?: return@LaunchedEffect
         val displayLength = layout.layoutInput.text.length
         val display = docCache.get(textValue.text).mapping.toDisplay(textValue.selection.end).coerceIn(0, displayLength)
+        // En la primera línea se deja a la vista también lo de encima (título, carpeta, color):
+        // si no, al abrirse el teclado en una nota nueva el título queda fuera de la pantalla.
+        if (layout.getLineForOffset(display) == 0) {
+            editorScroll.animateScrollTo(0)
+            return@LaunchedEffect
+        }
         val cursor = layout.getCursorRect(display)
         bodyBringIntoView.bringIntoView(
             Rect(cursor.left, cursor.top - cursorMargin, cursor.right, cursor.bottom + cursorMargin)
@@ -889,7 +896,7 @@ fun NoteEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(editorScroll)
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = READABLE_MAX_WIDTH)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
