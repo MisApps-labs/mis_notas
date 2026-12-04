@@ -49,6 +49,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
@@ -752,6 +753,46 @@ fun NoteEditorScreen(
         }
     }
 
+    // Exportar la nota: a Markdown (fichero .md) o a PDF (impresión del sistema → «Guardar como PDF»).
+    var showExport by remember { mutableStateOf(false) }
+    val exportDone = stringResource(R.string.export_note_done)
+    val exportFailed = stringResource(R.string.backup_failed)
+    val exportMdLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val body = com.ferlagod.misnotas.data.backup.MarkdownFile.write(title, normalizeMarkdown(textValue.text), isPinned, selectedColor.key, updatedAt)
+        val ok = runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(body.toByteArray(Charsets.UTF_8)) } ?: error("sin flujo")
+        }.isSuccess
+        Toast.makeText(context, if (ok) exportDone else exportFailed, Toast.LENGTH_SHORT).show()
+    }
+    // El WebView tiene que vivir hasta que la impresión termina de leerlo.
+    val printWebView = remember { arrayOfNulls<android.webkit.WebView>(1) }
+    fun exportPdf() {
+        val jobName = title.ifBlank { context.getString(R.string.untitled) }
+        val html = com.ferlagod.misnotas.ui.markdown.NoteHtml.render(title, textValue.text) { address ->
+            when {
+                address.startsWith(com.ferlagod.misnotas.data.attachment.AttachmentStore.SCHEME) ->
+                    "file://" + com.ferlagod.misnotas.data.attachment.AttachmentStore.fileFor(
+                        context, address.removePrefix(com.ferlagod.misnotas.data.attachment.AttachmentStore.SCHEME)
+                    ).absolutePath
+                address.startsWith("https://") || address.startsWith("http://") || address.startsWith("data:image/") -> address
+                else -> null
+            }
+        }
+        val webView = android.webkit.WebView(context)
+        @Suppress("SetJavaScriptEnabled")
+        webView.settings.javaScriptEnabled = false
+        webView.settings.allowFileAccess = true
+        webView.webViewClient = object : android.webkit.WebViewClient() {
+            override fun onPageFinished(view: android.webkit.WebView, url: String?) {
+                val printManager = context.getSystemService(android.print.PrintManager::class.java) ?: return
+                printManager.print(jobName, view.createPrintDocumentAdapter(jobName), android.print.PrintAttributes.Builder().build())
+            }
+        }
+        printWebView[0] = webView
+        webView.loadDataWithBaseURL("file:///", html, "text/html", "utf-8", null)
+    }
+
     val fileTooLarge = stringResource(R.string.attachment_too_large, (AttachmentStore.MAX_FILE_BYTES / (1024 * 1024)).toInt())
     val filePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -887,6 +928,15 @@ fun NoteEditorScreen(
                                 onClick = {
                                     showMenu = false
                                     shareNote(context, title, textValue.text)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.export_note)) },
+                                leadingIcon = { Icon(Icons.Rounded.FileDownload, contentDescription = null) },
+                                enabled = title.isNotBlank() || textValue.text.isNotBlank(),
+                                onClick = {
+                                    showMenu = false
+                                    showExport = true
                                 }
                             )
                             DropdownMenuItem(
@@ -1326,6 +1376,29 @@ fun NoteEditorScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showColorPicker = false }) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
+
+    if (showExport) {
+        AlertDialog(
+            onDismissRequest = { showExport = false },
+            title = { Text(stringResource(R.string.export_note), fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    TextButton(onClick = {
+                        showExport = false
+                        persistChanges(sync = false)
+                        exportMdLauncher.launch(com.ferlagod.misnotas.data.backup.MarkdownFile.safeFileName(title.ifBlank { context.getString(R.string.untitled) }) + ".md")
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.export_markdown)) }
+                    TextButton(onClick = {
+                        showExport = false
+                        exportPdf()
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.export_pdf)) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showExport = false }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }

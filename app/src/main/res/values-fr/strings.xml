@@ -509,4 +509,8 @@
     <string name="repeat_weekly">Chaque semaine</string>
     <string name="repeat_monthly">Chaque mois</string>
     <string name="repeat_yearly">Chaque année</string>
+    <string name="export_note">Exporter</string>
+    <string name="export_markdown">Fichier Markdown (.md)</string>
+    <string name="export_pdf">PDF (imprimer ou enregistrer)</string>
+    <string name="export_note_done">Note exportée</string>
 </resources>

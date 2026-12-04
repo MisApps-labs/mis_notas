@@ -492,4 +492,8 @@
     <string name="repeat_weekly">Wöchentlich</string>
     <string name="repeat_monthly">Monatlich</string>
     <string name="repeat_yearly">Jährlich</string>
+    <string name="export_note">Exportieren</string>
+    <string name="export_markdown">Markdown-Datei (.md)</string>
+    <string name="export_pdf">PDF (drucken oder speichern)</string>
+    <string name="export_note_done">Notiz exportiert</string>
 </resources>
