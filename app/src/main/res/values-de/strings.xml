@@ -441,4 +441,6 @@
     <string name="mode_plain">Unverschlüsselt (.md)</string>
     <string name="mode_plain_desc">Jede Notiz ist eine lesbare Markdown-Datei im Ordner „Notes“, kompatibel mit Nextcloud Notes, dem Nextcloud-Web und Obsidian. Wer den Server betreibt, kann sie lesen. Anheften, Farbe und Papierkorb bleiben auf diesem Gerät. Desktop-App und Erweiterung nutzen diesen Modus nicht.</string>
     <string name="err_plain_vault_folder">Dieser Ordner enthält verschlüsselte Notizen. Wähle für den unverschlüsselten Modus einen anderen Ordner.</string>
+    <string name="fmt_indent">Einzug vergrößern</string>
+    <string name="fmt_outdent">Einzug verkleinern</string>
 </resources>

@@ -456,4 +456,6 @@
     <string name="mode_plain">Non cifrato (.md)</string>
     <string name="mode_plain_desc">Ogni nota è un file Markdown leggibile nella cartella «Notes», compatibile con Nextcloud Notes, il web di Nextcloud e Obsidian. Chi gestisce il server può leggerle. Fissate, colore e cestino restano su questo dispositivo. L’app desktop e l’estensione non usano questa modalità.</string>
     <string name="err_plain_vault_folder">Quella cartella contiene note cifrate. Scegli un’altra cartella per la modalità non cifrata.</string>
+    <string name="fmt_indent">Aumenta rientro</string>
+    <string name="fmt_outdent">Riduci rientro</string>
 </resources>

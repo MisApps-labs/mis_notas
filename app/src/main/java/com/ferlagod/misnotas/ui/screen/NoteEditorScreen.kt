@@ -49,6 +49,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatIndentDecrease
+import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.Redo
@@ -176,6 +178,7 @@ import com.ferlagod.misnotas.ui.markdown.MarkdownReader
 import com.ferlagod.misnotas.ui.markdown.TextEdit
 import com.ferlagod.misnotas.ui.markdown.capitalizeListItemStart
 import com.ferlagod.misnotas.ui.markdown.continueList
+import com.ferlagod.misnotas.ui.markdown.indentLines
 import com.ferlagod.misnotas.ui.markdown.insertAtCursor
 import com.ferlagod.misnotas.ui.markdown.markdownPlainText
 import com.ferlagod.misnotas.ui.markdown.toggleLinePrefix
@@ -874,6 +877,8 @@ fun NoteEditorScreen(
                     onNumbered = { linePrefix(LinePrefix.NUMBERED) },
                     onTask = { linePrefix(LinePrefix.TASK) },
                     onQuote = { linePrefix(LinePrefix.QUOTE) },
+                    onIndent = { applyEdit(indentLines(textValue.text, textValue.selection.min, textValue.selection.max, outdent = false)) },
+                    onOutdent = { applyEdit(indentLines(textValue.text, textValue.selection.min, textValue.selection.max, outdent = true)) },
                     onCode = {
                         if (textValue.selection.collapsed || !textValue.text.substring(textValue.selection.min, textValue.selection.max).contains('\n')) toggleInline(InlineKind.CODE)
                         else wrap("```\n", "\n```")
@@ -1487,6 +1492,8 @@ private fun FormattingToolbar(
     onNumbered: () -> Unit,
     onTask: () -> Unit,
     onQuote: () -> Unit,
+    onIndent: () -> Unit,
+    onOutdent: () -> Unit,
     onCode: () -> Unit,
     onLink: () -> Unit,
     onRule: () -> Unit,
@@ -1540,6 +1547,8 @@ private fun FormattingToolbar(
             ToolbarButton(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.fmt_bullet), primary, onBullet, active = activeBlock == LinePrefix.BULLET)
             ToolbarButton(Icons.Rounded.FormatListNumbered, stringResource(R.string.fmt_numbered), primary, onNumbered, active = activeBlock == LinePrefix.NUMBERED)
             ToolbarButton(Icons.Rounded.FormatQuote, stringResource(R.string.fmt_quote), primary, onQuote, active = activeBlock == LinePrefix.QUOTE)
+            ToolbarButton(Icons.AutoMirrored.Rounded.FormatIndentDecrease, stringResource(R.string.fmt_outdent), primary, onOutdent)
+            ToolbarButton(Icons.AutoMirrored.Rounded.FormatIndentIncrease, stringResource(R.string.fmt_indent), primary, onIndent)
             ToolbarDivider()
             ToolbarButton(Icons.Rounded.Image, stringResource(R.string.fmt_image), primary, onImage)
             ToolbarButton(Icons.Rounded.AttachFile, stringResource(R.string.fmt_file), primary, onFile)

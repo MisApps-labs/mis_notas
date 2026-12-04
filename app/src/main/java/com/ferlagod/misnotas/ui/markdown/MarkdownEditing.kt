@@ -82,6 +82,42 @@ private fun lineHasPrefix(line: String, prefix: LinePrefix): Boolean {
     }
 }
 
+/** Espacios de un nivel de sangría (el lector cuenta un nivel cada dos espacios). */
+const val INDENT_UNIT = "  "
+
+/**
+ * Aumenta o reduce un nivel la sangría de las líneas tocadas por la selección, para anidar
+ * subtareas y sublistas sin tecla Tab. Las líneas vacías no se tocan.
+ */
+fun indentLines(text: String, selStart: Int, selEnd: Int, outdent: Boolean): TextEdit {
+    val start = selStart.coerceIn(0, text.length)
+    val end = selEnd.coerceIn(start, text.length)
+    val firstLineStart = text.lastIndexOf('\n', start - 1) + 1
+    val lastLineEnd = text.indexOf('\n', end).let { if (it == -1) text.length else it }
+    val lines = text.substring(firstLineStart, lastLineEnd).split('\n')
+    // Cambio de longitud de cada línea, para recolocar la selección.
+    val deltas = IntArray(lines.size)
+    val newLines = lines.mapIndexed { i, line ->
+        when {
+            line.isBlank() && lines.size > 1 -> line
+            !outdent -> { deltas[i] = INDENT_UNIT.length; INDENT_UNIT + line }
+            line.startsWith("\t") -> { deltas[i] = -1; line.substring(1) }
+            else -> {
+                val remove = line.takeWhile { it == ' ' }.length.coerceAtMost(INDENT_UNIT.length)
+                deltas[i] = -remove
+                line.substring(remove)
+            }
+        }
+    }
+    val replaced = newLines.joinToString("\n")
+    val newText = text.substring(0, firstLineStart) + replaced + text.substring(lastLineEnd)
+    val firstDelta = deltas[0]
+    val totalDelta = deltas.sum()
+    val newStart = (start + firstDelta).coerceAtLeast(firstLineStart)
+    val newEnd = if (start == end) newStart else (end + totalDelta).coerceAtLeast(newStart)
+    return TextEdit(newText, newStart, newEnd)
+}
+
 /** Quita cualquier formato de bloque (título, lista, cita…) de las líneas tocadas por la selección. */
 fun clearLinePrefix(text: String, selStart: Int, selEnd: Int): TextEdit {
     val start = selStart.coerceIn(0, text.length)

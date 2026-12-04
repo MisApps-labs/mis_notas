@@ -82,6 +82,24 @@ class MarkdownEditingTest {
         assertNull(type("- ", 2, '1'))
     }
 
+    // --- Sangría ---
+
+    @Test
+    fun indentsAndOutdentsCurrentLine() {
+        val indented = indentLines("- [ ] a\n- [ ] b", 12, 12, outdent = false)
+        assertEquals("- [ ] a\n  - [ ] b", indented.text)
+        assertEquals(14, indented.selectionStart)
+        val back = indentLines(indented.text, 14, 14, outdent = true)
+        assertEquals("- [ ] a\n- [ ] b", back.text)
+        assertEquals(12, back.selectionStart)
+    }
+
+    @Test
+    fun indentsEverySelectedLineButBlanks() {
+        assertEquals("  - a\n\n  - b", indentLines("- a\n\n- b", 0, 8, outdent = false).text)
+        assertEquals("- a", indentLines("- a", 1, 1, outdent = true).text)
+    }
+
     // --- Prefijos de línea ---
 
     @Test
