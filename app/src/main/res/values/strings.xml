@@ -318,6 +318,7 @@
     <string name="login_flow_use_browser">Sign in with the browser instead</string>
     <string name="login_flow_not_supported">This server doesn’t support signing in with the browser. Use an app password.</string>
     <string name="login_flow_expired">The sign-in expired. Try again.</string>
+    <string name="login_flow_insecure">The server gave an unencrypted (http://) address to sign in. Check its HTTPS configuration (overwriteprotocol).</string>
     <string name="webdav_password_hint">Password</string>
     <string name="app_password_help">Create it in Nextcloud → Personal settings → Security → Devices &amp; sessions.</string>
     <string name="test_connection">Test connection</string>

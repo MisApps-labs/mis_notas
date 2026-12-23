@@ -331,6 +331,7 @@
     <string name="login_flow_use_browser">Iniciar sesión en el navegador</string>
     <string name="login_flow_not_supported">Este servidor no permite iniciar sesión en el navegador. Usa una contraseña de aplicación.</string>
     <string name="login_flow_expired">El inicio de sesión ha caducado. Inténtalo de nuevo.</string>
+    <string name="login_flow_insecure">El servidor ha dado una dirección sin cifrar (http://) para iniciar sesión. Revisa su configuración HTTPS (overwriteprotocol).</string>
     <string name="webdav_password_hint">Contraseña</string>
     <string name="app_password_help">Créala en Nextcloud → Ajustes personales → Seguridad → Dispositivos y sesiones.</string>
     <string name="test_connection">Probar conexión</string>

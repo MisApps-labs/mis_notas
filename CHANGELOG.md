@@ -24,6 +24,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - La primera letra de un elemento nuevo de una lista de tareas o viñetas empieza en mayúscula.
 - Al tocar el texto para editar, el teclado ya no tapa la línea tocada; el título de una nota nueva queda a la vista.
 
+### Seguridad
+- El inicio de sesión de Nextcloud en el navegador comprueba que las direcciones que da el servidor usen HTTPS. Con un proxy mal configurado, la contraseña de aplicación podía viajar sin cifrar.
+
 ## [1.0.2] - 2026-11-24
 
 ### Añadido

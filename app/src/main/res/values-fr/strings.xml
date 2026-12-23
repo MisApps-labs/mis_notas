@@ -331,6 +331,7 @@
     <string name="login_flow_use_browser">Se connecter plutôt dans le navigateur</string>
     <string name="login_flow_not_supported">Ce serveur ne permet pas la connexion par le navigateur. Utilisez un mot de passe d’application.</string>
     <string name="login_flow_expired">La connexion a expiré. Réessayez.</string>
+    <string name="login_flow_insecure">Le serveur a donné une adresse non chiffrée (http://) pour la connexion. Vérifiez sa configuration HTTPS (overwriteprotocol).</string>
     <string name="webdav_password_hint">Mot de passe</string>
     <string name="app_password_help">Créez-le dans Nextcloud → Paramètres personnels → Sécurité → Appareils et sessions.</string>
     <string name="test_connection">Tester la connexion</string>

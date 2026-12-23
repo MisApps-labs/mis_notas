@@ -331,6 +331,7 @@
     <string name="login_flow_use_browser">Accedi invece dal browser</string>
     <string name="login_flow_not_supported">Questo server non consente l’accesso dal browser. Usa una password per app.</string>
     <string name="login_flow_expired">L’accesso è scaduto. Riprova.</string>
+    <string name="login_flow_insecure">Il server ha fornito un indirizzo non cifrato (http://) per l’accesso. Controlla la sua configurazione HTTPS (overwriteprotocol).</string>
     <string name="webdav_password_hint">Password</string>
     <string name="app_password_help">Creala in Nextcloud → Impostazioni personali → Sicurezza → Dispositivi e sessioni.</string>
     <string name="test_connection">Prova connessione</string>

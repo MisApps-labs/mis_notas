@@ -625,6 +625,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 throw e
             } catch (_: LoginFlow.NotSupportedException) {
                 _loginFlow.value = LoginFlowState.Error(text(R.string.login_flow_not_supported))
+            } catch (_: LoginFlow.InsecureException) {
+                _loginFlow.value = LoginFlowState.Error(text(R.string.login_flow_insecure))
             } catch (_: java.util.concurrent.TimeoutException) {
                 _loginFlow.value = LoginFlowState.Error(text(R.string.login_flow_expired))
             } catch (e: Exception) {

@@ -317,6 +317,7 @@
     <string name="login_flow_use_browser">Stattdessen im Browser anmelden</string>
     <string name="login_flow_not_supported">Dieser Server unterstützt keine Anmeldung im Browser. Verwende ein App-Passwort.</string>
     <string name="login_flow_expired">Die Anmeldung ist abgelaufen. Versuche es erneut.</string>
+    <string name="login_flow_insecure">Der Server hat für die Anmeldung eine unverschlüsselte Adresse (http://) angegeben. Prüfe seine HTTPS-Konfiguration (overwriteprotocol).</string>
     <string name="webdav_password_hint">Passwort</string>
     <string name="app_password_help">Erstelle es in Nextcloud → Persönliche Einstellungen → Sicherheit → Geräte &amp; Sitzungen.</string>
     <string name="test_connection">Verbindung testen</string>

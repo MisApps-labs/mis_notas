@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -25,14 +26,21 @@ import org.json.JSONObject
  * Así el usuario no tiene que crear ni copiar la contraseña de aplicación a mano.
  * Referencia: https://docs.nextcloud.com/server/latest/developer_manual/client_apis/LoginFlow/
  */
-class LoginFlow(private val http: OkHttpClient) {
+class LoginFlow(http: OkHttpClient) {
 
-    data class Session(val loginUrl: String, val pollEndpoint: String, val token: String)
+    /** Nunca se pasa de HTTPS a HTTP (ni al revés) por una redirección. */
+    private val http: OkHttpClient = http.newBuilder().followSslRedirects(false).build()
+
+    /** [server] es la dirección con la que se empezó: fija si se exige HTTPS (ver [secureUrl]). */
+    data class Session(val server: String, val loginUrl: String, val pollEndpoint: String, val token: String)
 
     data class Result(val server: String, val loginName: String, val appPassword: String)
 
     /** El servidor no ofrece Login Flow v2 (no es Nextcloud, o es muy antiguo). */
     class NotSupportedException : Exception("Login Flow v2 not available")
+
+    /** El servidor da una dirección sin cifrar por la que viajaría la contraseña. */
+    class InsecureException : Exception("The server returned an unencrypted address")
 
     suspend fun start(serverUrl: String): Session = withContext(Dispatchers.IO) {
         val base = ServerUrl.normalize(serverUrl).substringBefore("/remote.php").trimEnd('/')
@@ -52,8 +60,9 @@ class LoginFlow(private val http: OkHttpClient) {
             }
             val poll = json.optJSONObject("poll") ?: throw NotSupportedException()
             Session(
-                loginUrl = json.getString("login"),
-                pollEndpoint = poll.getString("endpoint"),
+                server = base,
+                loginUrl = secureUrl(json.getString("login"), base),
+                pollEndpoint = secureUrl(poll.getString("endpoint"), base),
                 token = poll.getString("token")
             )
         }
@@ -84,7 +93,7 @@ class LoginFlow(private val http: OkHttpClient) {
                 if (!response.isSuccessful) return@withContext null
                 val json = JSONObject(response.body?.string().orEmpty())
                 Result(
-                    server = json.getString("server").trimEnd('/'),
+                    server = secureUrl(json.getString("server"), session.server).trimEnd('/'),
                     loginName = json.getString("loginName"),
                     appPassword = json.getString("appPassword")
                 )
@@ -96,6 +105,25 @@ class LoginFlow(private val http: OkHttpClient) {
     }
 
     companion object {
+        /**
+         * Comprueba una dirección dada por el servidor antes de usarla: por ella viaja la
+         * contraseña de aplicación. Si se conectó por HTTPS ([base]), todo debe ir por HTTPS.
+         * Detrás de un proxy mal configurado Nextcloud devuelve direcciones `http://`: si son del
+         * mismo servidor se corrigen; si son de otro, se rechazan. Sin HTTPS solo se continúa si
+         * el usuario escribió una dirección `http://` de su red local.
+         */
+        internal fun secureUrl(raw: String, base: String): String {
+            val url = raw.toHttpUrlOrNull() ?: throw NotSupportedException()
+            if (url.isHttps) return raw
+            val server = base.toHttpUrlOrNull() ?: throw NotSupportedException()
+            if (!server.isHttps) {
+                if (ServerUrl.isAllowed(raw)) return raw
+                throw InsecureException()
+            }
+            if (!url.host.equals(server.host, ignoreCase = true)) throw InsecureException()
+            return url.newBuilder().scheme("https").port(server.port).build().toString()
+        }
+
         /** Nombre con el que aparece el dispositivo en Nextcloud → Seguridad → Dispositivos. */
         val DEVICE_NAME: String = "Mis Notas (${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL})"
             .replace(Regex("[^\\x20-\\x7E]"), "")
