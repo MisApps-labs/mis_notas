@@ -755,6 +755,8 @@ fun NoteEditorScreen(
 
     // Exportar la nota: a Markdown (fichero .md) o a PDF (impresión del sistema → «Guardar como PDF»).
     var showExport by remember { mutableStateOf(false) }
+    val untitled = stringResource(R.string.untitled)
+    val lockUnavailable = stringResource(R.string.app_lock_unavailable)
     val exportDone = stringResource(R.string.export_note_done)
     val exportFailed = stringResource(R.string.backup_failed)
     val exportMdLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
@@ -768,7 +770,7 @@ fun NoteEditorScreen(
     // El WebView tiene que vivir hasta que la impresión termina de leerlo.
     val printWebView = remember { arrayOfNulls<android.webkit.WebView>(1) }
     fun exportPdf() {
-        val jobName = title.ifBlank { context.getString(R.string.untitled) }
+        val jobName = title.ifBlank { untitled }
         val html = com.ferlagod.misnotas.ui.markdown.NoteHtml.render(title, textValue.text) { address ->
             when {
                 address.startsWith(com.ferlagod.misnotas.data.attachment.AttachmentStore.SCHEME) ->
@@ -1007,7 +1009,7 @@ fun NoteEditorScreen(
                                     onClick = {
                                         showMenu = false
                                         if (!locked && !com.ferlagod.misnotas.util.AppLock.isAvailable(context)) {
-                                            Toast.makeText(context, context.getString(R.string.app_lock_unavailable), Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, lockUnavailable, Toast.LENGTH_LONG).show()
                                         } else {
                                             persistChanges(sync = false)
                                             onSetLocked(stableId, !locked)
@@ -1389,7 +1391,7 @@ fun NoteEditorScreen(
                     TextButton(onClick = {
                         showExport = false
                         persistChanges(sync = false)
-                        exportMdLauncher.launch(com.ferlagod.misnotas.data.backup.MarkdownFile.safeFileName(title.ifBlank { context.getString(R.string.untitled) }) + ".md")
+                        exportMdLauncher.launch(com.ferlagod.misnotas.data.backup.MarkdownFile.safeFileName(title.ifBlank { untitled }) + ".md")
                     }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.export_markdown)) }
                     TextButton(onClick = {
                         showExport = false
