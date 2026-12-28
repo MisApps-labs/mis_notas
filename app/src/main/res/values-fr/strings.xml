@@ -360,7 +360,7 @@
     <string name="diag_step_list">Liste des fichiers</string>
     <string name="diag_step_contents">Contenu du dossier</string>
     <string name="diag_invalid_url">L’adresse n’est pas valide.</string>
-    <string name="diag_dns">Le nom du serveur est introuvable. Vérifiez l’adresse ou votre DNS.</string>
+    <string name="diag_dns">Le serveur « %1$s » est introuvable. Vérifiez l’adresse ou votre DNS.</string>
     <string name="diag_unreachable">Le serveur est injoignable. Vérifiez l’adresse, le port et que vous êtes sur le bon réseau ou VPN.</string>
     <string name="diag_timeout">Le serveur ne répond pas à temps.</string>
     <string name="diag_cert_untrusted">Android ne reconnaît pas ce certificat (autosigné ou d’une autorité privée). Vous pouvez lui faire confiance ci-dessous après avoir vérifié son empreinte.</string>

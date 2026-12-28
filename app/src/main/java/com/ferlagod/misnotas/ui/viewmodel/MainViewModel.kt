@@ -617,8 +617,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _loginFlow.value = LoginFlowState.Waiting(session.loginUrl)
                 openBrowser(session.loginUrl)
                 val result = flow.poll(session)
-                // Si el usuario eligió una subcarpeta WebDAV concreta se respeta; si no, se usa
-                // la dirección que devuelve el servidor (puede diferir de la escrita).
+                // Si el usuario eligió una subcarpeta WebDAV concreta se respeta.
                 val server = if (typed.contains("/remote.php/dav/files/", ignoreCase = true)) typed else ServerUrl.normalize(result.server)
                 _loginFlow.value = LoginFlowState.Done(server, result.loginName, result.appPassword)
             } catch (e: CancellationException) {
@@ -808,6 +807,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun disconnectNextcloud() {
         _isPlainMode.value = false
+        // Que el formulario no se rellene con el inicio de sesión de la cuenta anterior.
+        cancelNextcloudLogin()
+        dismissDiagnostics()
         SyncWorker.cancel(getApplication())
         authPreferences.clearCredentials()
         authPreferences.clearDerivedKey()
@@ -819,6 +821,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logout() {
         _isPlainMode.value = false
+        // Que el formulario no se rellene con el inicio de sesión de la cuenta anterior.
+        cancelNextcloudLogin()
+        dismissDiagnostics()
         SyncWorker.cancel(getApplication())
         authPreferences.clearAll()
         syncRepository.resetSyncState()

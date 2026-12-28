@@ -104,7 +104,7 @@ class ConnectionDiagnostics(private val context: Context) {
             val chain = if (issue == Issue.CERT_UNTRUSTED) {
                 runCatching { HttpClientProvider.fetchUntrustedChain(context, rootUrl) }.getOrNull()
             } else null
-            results += StepResult(Step.REACH, Status.FAILED, issue, e.localizedMessage)
+            results += StepResult(Step.REACH, Status.FAILED, issue, if (issue == Issue.DNS) host else e.localizedMessage)
             skipRest(Step.AUTH)
             return@withContext Report(results, chain)
         }

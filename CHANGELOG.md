@@ -21,6 +21,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - Exportar una nota a Markdown (.md) o a PDF.
 
 ### Corregido
+- Cambiar de cuenta de Nextcloud fallaba con «No se encuentra el nombre del servidor»: al pegar la dirección nueva junto a la que ya había en el campo se formaba un servidor inexistente (ahora la sustituye), y tras iniciar sesión en el navegador se usaba el nombre que da el servidor, que puede ser interno. El error indica ahora qué servidor se ha buscado.
+- Al cambiar la dirección del servidor o desconectar la cuenta ya no se conservan los datos del inicio de sesión anterior.
 - La primera letra de un elemento nuevo de una lista de tareas o viñetas empieza en mayúscula.
 - Al tocar el texto para editar, el teclado ya no tapa la línea tocada; el título de una nota nueva queda a la vista.
 

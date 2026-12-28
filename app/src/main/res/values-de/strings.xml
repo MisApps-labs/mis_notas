@@ -346,7 +346,7 @@
     <string name="diag_step_list">Dateien auflisten</string>
     <string name="diag_step_contents">Ordnerinhalt</string>
     <string name="diag_invalid_url">Die Adresse ist ungültig.</string>
-    <string name="diag_dns">Der Servername wurde nicht gefunden. Prüfe die Adresse oder dein DNS.</string>
+    <string name="diag_dns">Der Server „%1$s“ wurde nicht gefunden. Prüfe die Adresse oder dein DNS.</string>
     <string name="diag_unreachable">Der Server ist nicht erreichbar. Prüfe Adresse, Port und ob du im richtigen Netzwerk oder VPN bist.</string>
     <string name="diag_timeout">Der Server antwortet nicht rechtzeitig.</string>
     <string name="diag_cert_untrusted">Android vertraut diesem Zertifikat nicht (selbstsigniert oder von einer privaten Stelle). Du kannst ihm unten vertrauen, nachdem du den Fingerabdruck geprüft hast.</string>

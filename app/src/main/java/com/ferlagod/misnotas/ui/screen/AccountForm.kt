@@ -176,7 +176,19 @@ fun AccountForm(
 
         FormField(
             value = serverUrl,
-            onValueChange = { serverUrl = it; clearMessages() },
+            onValueChange = { typed ->
+                val url = ServerUrl.replacePasted(serverUrl, typed)
+                if (url != serverUrl && kind == ServerKind.NEXTCLOUD && loginFlow !is LoginFlowState.Idle) {
+                    // El inicio de sesión era para el servidor anterior: sus datos no valen para este.
+                    if (loginFlow is LoginFlowState.Done) {
+                        username = ""
+                        appPassword = ""
+                    }
+                    actions.cancelLogin()
+                }
+                serverUrl = url
+                clearMessages()
+            },
             placeholder = stringResource(if (kind == ServerKind.NEXTCLOUD) R.string.server_hint else R.string.webdav_folder_hint),
             icon = Icons.Rounded.Storage,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next)
@@ -306,7 +318,10 @@ fun AccountForm(
 
         // --- Prueba de conexión ---
         Spacer(Modifier.height(14.dp))
-        val canTest = serverUrl.isNotBlank() && serverUrl.trim() != "https://" && username.isNotBlank() && appPassword.isNotBlank()
+        // Sin los campos a la vista solo valen las credenciales recién recibidas del navegador, no las
+        // de la cuenta anterior.
+        val hasLogin = kind == ServerKind.WEBDAV || manual || loggedIn
+        val canTest = hasLogin && serverUrl.isNotBlank() && serverUrl.trim() != "https://" && username.isNotBlank() && appPassword.isNotBlank()
         OutlinedButton(
             onClick = { focusManager.clearFocus(); actions.test(kind, serverUrl, username, appPassword, encrypted) },
             enabled = canTest && diagnostics !is DiagnosticsState.Running,
@@ -367,7 +382,7 @@ fun AccountForm(
         }
 
         Spacer(Modifier.height(12.dp))
-        val ready = canTest && (!encrypted || masterPassword.isNotBlank()) && (kind == ServerKind.WEBDAV || manual || loggedIn)
+        val ready = canTest && (!encrypted || masterPassword.isNotBlank())
         Button(
             onClick = {
                 focusManager.clearFocus()

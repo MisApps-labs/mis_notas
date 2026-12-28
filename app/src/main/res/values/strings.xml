@@ -347,7 +347,7 @@
     <string name="diag_step_list">Listing files</string>
     <string name="diag_step_contents">Folder contents</string>
     <string name="diag_invalid_url">The address isn’t valid.</string>
-    <string name="diag_dns">The server name can’t be found. Check the address or your DNS.</string>
+    <string name="diag_dns">The server “%1$s” can’t be found. Check the address or your DNS.</string>
     <string name="diag_unreachable">The server can’t be reached. Check the address, the port and that you’re on the right network or VPN.</string>
     <string name="diag_timeout">The server doesn’t respond in time.</string>
     <string name="diag_cert_untrusted">Android doesn’t trust this certificate (self-signed or from a private authority). You can trust it below after checking its fingerprint.</string>

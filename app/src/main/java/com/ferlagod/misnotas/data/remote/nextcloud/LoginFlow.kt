@@ -31,7 +31,7 @@ class LoginFlow(http: OkHttpClient) {
     /** Nunca se pasa de HTTPS a HTTP (ni al revés) por una redirección. */
     private val http: OkHttpClient = http.newBuilder().followSslRedirects(false).build()
 
-    /** [server] es la dirección con la que se empezó: fija si se exige HTTPS (ver [secureUrl]). */
+    /** [server] es la dirección que ha respondido: fija si se exige HTTPS (ver [secureUrl]). */
     data class Session(val server: String, val loginUrl: String, val pollEndpoint: String, val token: String)
 
     data class Result(val server: String, val loginName: String, val appPassword: String)
@@ -46,7 +46,7 @@ class LoginFlow(http: OkHttpClient) {
         val base = ServerUrl.normalize(serverUrl).substringBefore("/remote.php").trimEnd('/')
         require(ServerUrl.isAllowed(base)) { "Unencrypted HTTP is only allowed on the local network" }
         val request = Request.Builder()
-            .url("$base/index.php/login/v2")
+            .url("$base$LOGIN_PATH")
             .post(FormBody.Builder().build())
             .header("User-Agent", DEVICE_NAME)
             .build()
@@ -59,10 +59,13 @@ class LoginFlow(http: OkHttpClient) {
                 throw NotSupportedException()
             }
             val poll = json.optJSONObject("poll") ?: throw NotSupportedException()
+            // Es la dirección escrita, salvo que el servidor haya redirigido a otra.
+            val server = response.request.url.toString().removeSuffix(LOGIN_PATH).trimEnd('/')
+            if (!ServerUrl.isAllowed(server)) throw InsecureException()
             Session(
-                server = base,
-                loginUrl = secureUrl(json.getString("login"), base),
-                pollEndpoint = secureUrl(poll.getString("endpoint"), base),
+                server = server,
+                loginUrl = secureUrl(json.getString("login"), server),
+                pollEndpoint = secureUrl(poll.getString("endpoint"), server),
                 token = poll.getString("token")
             )
         }
@@ -92,8 +95,10 @@ class LoginFlow(http: OkHttpClient) {
                 // 404 mientras el usuario no ha terminado.
                 if (!response.isSuccessful) return@withContext null
                 val json = JSONObject(response.body?.string().orEmpty())
+                // No se usa el "server" de la respuesta: en servidores detrás de un proxy o en Docker
+                // puede ser un nombre interno que el móvil no encuentra. El de la sesión ya respondió.
                 Result(
-                    server = secureUrl(json.getString("server"), session.server).trimEnd('/'),
+                    server = session.server,
                     loginName = json.getString("loginName"),
                     appPassword = json.getString("appPassword")
                 )
@@ -105,6 +110,8 @@ class LoginFlow(http: OkHttpClient) {
     }
 
     companion object {
+        private const val LOGIN_PATH = "/index.php/login/v2"
+
         /**
          * Comprueba una dirección dada por el servidor antes de usarla: por ella viaja la
          * contraseña de aplicación. Si se conectó por HTTPS ([base]), todo debe ir por HTTPS.
