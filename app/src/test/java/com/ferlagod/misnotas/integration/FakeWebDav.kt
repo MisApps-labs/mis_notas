@@ -14,6 +14,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -27,6 +28,15 @@ class FakeWebDav(private val root: String) : Dispatcher() {
     val files = ConcurrentHashMap<String, Entry>()
     val dirs: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var rootExists = false
+
+    /** Espera antes de cada respuesta, para simular la latencia de un servidor real. */
+    @Volatile var latencyMs = 0L
+    /** Con más peticiones simultáneas que estas responde 423, como un servidor saturado. */
+    @Volatile var maxConcurrent = Int.MAX_VALUE
+    val requests = AtomicInteger()
+    val peak = AtomicInteger()
+    val rejected = AtomicInteger()
+    private val active = AtomicInteger()
     private val counter = AtomicLong()
 
     fun put(name: String, bytes: ByteArray) {
@@ -36,6 +46,22 @@ class FakeWebDav(private val root: String) : Dispatcher() {
     fun text(name: String): String? = files[name]?.bytes?.toString(Charsets.UTF_8)
 
     override fun dispatch(request: RecordedRequest): MockResponse {
+        requests.incrementAndGet()
+        val now = active.incrementAndGet()
+        try {
+            peak.accumulateAndGet(now, ::maxOf)
+            if (latencyMs > 0) Thread.sleep(latencyMs)
+            if (now > maxConcurrent) {
+                rejected.incrementAndGet()
+                return MockResponse().setResponseCode(423)
+            }
+            return respond(request)
+        } finally {
+            active.decrementAndGet()
+        }
+    }
+
+    private fun respond(request: RecordedRequest): MockResponse {
         val path = URLDecoder.decode(request.requestUrl!!.encodedPath, "UTF-8")
         val isRoot = path.trimEnd('/') == root.trimEnd('/')
         val name = if (isRoot) "" else path.removePrefix(root.trimEnd('/') + "/")

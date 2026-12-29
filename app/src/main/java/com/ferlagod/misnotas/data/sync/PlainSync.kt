@@ -22,7 +22,10 @@ import com.ferlagod.misnotas.data.remote.webdav.WebDavClient
 import com.ferlagod.misnotas.data.remote.webdav.WebDavException
 import com.ferlagod.misnotas.data.remote.webdav.WebDavPreconditionFailedException
 import com.ferlagod.misnotas.util.TextMerge
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Modo sin cifrar: cada nota es un fichero Markdown legible en la carpeta del servidor, como
@@ -51,6 +54,7 @@ class PlainSync(
 
     class Result(val rerun: Boolean, val warnings: Int, val protectedNotes: Int)
 
+    @Volatile
     private var rerun = false
     private var warnings = 0
     private var attachmentsDirReady = false
@@ -58,6 +62,7 @@ class PlainSync(
     companion object {
         private const val TAG = "PlainSync"
         const val ATTACHMENTS_DIR = ".attachments"
+        private const val DOWNLOAD_BATCH = 24
         private val NOTE_EXTENSIONS = setOf("md", "markdown", "txt")
         /** `../../.attachments/<id>.<ext>` en el Markdown del servidor. */
         private val REMOTE_ATTACHMENT = Regex("""(?:\.\./)*\.attachments/([A-Za-z0-9_-]+)\.[A-Za-z0-9]+""")
@@ -124,9 +129,25 @@ class PlainSync(
         val missing = mappings.filter { it.path !in remote }.toMutableList()
         val folders = folderDao.getAll().filter { !it.isDeleted }.associateBy { it.id }
 
-        for ((path, meta) in remote) {
+        val changed = remote.entries.filter { (path, meta) ->
+            val etag = byPath[path]?.etag
+            etag == null || etag != meta.etag
+        }
+        // Los textos se descargan por tandas en paralelo; la fusión sigue siendo de uno en uno.
+        val bodies = ConcurrentHashMap<String, String>()
+        for ((index, entry) in changed.withIndex()) {
+            val (path, meta) = entry
+            if (index % DOWNLOAD_BATCH == 0) {
+                bodies.clear()
+                val batch = changed.subList(index, minOf(index + DOWNLOAD_BATCH, changed.size)).filter { (p, m) ->
+                    // Un renombrado (mismo ETag en otra ruta) no necesita descarga.
+                    byPath[p] != null || missing.none { it.etag != null && it.etag == m.etag }
+                }
+                forEachParallel(batch, PARALLEL_DOWNLOADS) { (p, _) ->
+                    client.downloadOrNull(p)?.let { bodies[p] = String(it, Charsets.UTF_8) }
+                }
+            }
             val mapping = byPath[path]
-            if (mapping != null && mapping.etag != null && mapping.etag == meta.etag) continue
 
             // Renombrado o movido en el servidor: mismo ETag en otra ruta.
             if (mapping == null) {
@@ -145,11 +166,9 @@ class PlainSync(
                 }
             }
 
-            val body = try {
-                client.downloadText(path)
-            } catch (e: WebDavException) {
-                if (e.code == 404) continue else throw e
-            }
+            val body = bodies[path]
+                ?: client.downloadOrNull(path)?.let { String(it, Charsets.UTF_8) }
+                ?: continue
             val content = fromRemote(client, body, remoteAttachments)
             val folderId = ensureFolders(dirOf(path), folderCache)
 
@@ -319,6 +338,7 @@ class PlainSync(
         val uploadedAttachments = remoteAttachments.keys.toMutableSet()
         attachmentsDirReady = remoteAttachments.isNotEmpty()
         val createdDirs = HashSet<String>()
+        val uploads = mutableListOf<Upload>()
 
         for (note in noteDao.getAll()) {
             val mapping = mappings[note.id]
@@ -339,16 +359,28 @@ class PlainSync(
                         }
                         if (note.syncStatus == SyncStatus.PENDING_UPLOAD) noteDao.markSynced(note.id, note.updatedAt, null)
                     }
-                    else -> pushNote(client, note, mapping, folders, taken, uploadedAttachments, createdDirs)
+                    else -> prepareNote(client, note, mapping, folders, taken, uploadedAttachments, createdDirs)?.let { uploads += it }
                 }
             } catch (_: WebDavPreconditionFailedException) {
                 // Cambió en el servidor entretanto: se fusiona en la siguiente ronda.
                 rerun = true
             }
         }
+
+        // Rutas, carpetas y adjuntos ya están resueltos: los textos se pueden subir a la vez.
+        forEachParallel(uploads, PARALLEL_UPLOADS) { upload ->
+            try {
+                withContext(NonCancellable) { uploadNote(client, upload) }
+            } catch (_: WebDavPreconditionFailedException) {
+                rerun = true
+            }
+        }
     }
 
-    private suspend fun pushNote(
+    private class Upload(val note: NoteEntity, val path: String, val etag: String?, val body: String)
+
+    /** Coloca la nota en su ruta (moviéndola si hace falta) y devuelve lo que hay que subir, si hay algo. */
+    private suspend fun prepareNote(
         client: WebDavClient,
         note: NoteEntity,
         mapping: PlainFileEntity?,
@@ -356,7 +388,7 @@ class PlainSync(
         taken: HashSet<String>,
         uploadedAttachments: MutableSet<String>,
         createdDirs: HashSet<String>
-    ) {
+    ): Upload? {
         var path = mapping?.path
         var etag = mapping?.etag
         val desired = desiredPath(note, folders)
@@ -381,10 +413,16 @@ class PlainSync(
             path = target
             taken.add(target.lowercase())
         }
-        if (note.syncStatus != SyncStatus.PENDING_UPLOAD) return
+        if (note.syncStatus != SyncStatus.PENDING_UPLOAD) return null
+        return Upload(note, path, etag, toRemote(client, note.content, path, uploadedAttachments))
+    }
 
-        val body = toRemote(client, note.content, path, uploadedAttachments)
-        val newEtag = client.uploadText(path, body, ifMatch = etag, ifNoneMatch = etag == null) ?: client.fetchEtag(path)
+    /** Sube el texto y anota su ETag. */
+    private suspend fun uploadNote(client: WebDavClient, upload: Upload) {
+        val note = upload.note
+        val path = upload.path
+        val etag = upload.etag
+        val newEtag = client.uploadText(path, upload.body, ifMatch = etag, ifNoneMatch = etag == null) ?: client.fetchEtag(path)
         db.withTransaction {
             fileDao.upsert(PlainFileEntity(note.id, path, newEtag))
             historyDao.upsertBase(NoteSyncBaseEntity(note.id, note.title, note.content))

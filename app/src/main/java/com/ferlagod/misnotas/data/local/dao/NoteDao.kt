@@ -30,6 +30,10 @@ interface NoteDao {
     @Query("SELECT * FROM notes")
     suspend fun getAll(): List<NoteEntity>
 
+    /** ETag conocido de cada nota, sin cargar su contenido. */
+    @Query("SELECT id, remoteEtag FROM notes")
+    suspend fun getEtags(): List<NoteEtag>
+
     @Query("SELECT * FROM notes WHERE syncStatus = :syncStatus")
     suspend fun getNotesBySyncStatus(syncStatus: SyncStatus): List<NoteEntity>
 
@@ -149,3 +153,5 @@ interface NoteDao {
     @Query("SELECT COUNT(*) FROM notes WHERE isDeleted = 0 AND syncStatus != 'PENDING_DELETE'")
     suspend fun countLive(): Int
 }
+
+data class NoteEtag(val id: String, val remoteEtag: String?)

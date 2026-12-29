@@ -15,6 +15,7 @@ import com.ferlagod.misnotas.data.attachment.AttachmentStore
 import com.ferlagod.misnotas.data.backup.BackupManager
 import com.ferlagod.misnotas.data.local.AppDatabase
 import com.ferlagod.misnotas.data.local.entity.AttachmentEntity
+import com.ferlagod.misnotas.data.local.entity.FolderEntity
 import com.ferlagod.misnotas.data.local.entity.NoteEntity
 import com.ferlagod.misnotas.data.local.entity.NoteRevisionEntity
 import com.ferlagod.misnotas.data.local.entity.NoteSyncBaseEntity
@@ -33,6 +34,9 @@ import com.ferlagod.misnotas.data.remote.webdav.WebDavException
 import com.ferlagod.misnotas.data.remote.webdav.WebDavPreconditionFailedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +48,8 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.GeneralSecurityException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import com.ferlagod.misnotas.security.Keyring
 import javax.net.ssl.SSLException
 
@@ -80,6 +86,10 @@ sealed interface SyncState {
  * 3. Descarga lo que cambió en remoto y lo fusiona (ver [SyncMerger]).
  * 4. Sube adjuntos, carpetas y notas pendientes usando If-Match / If-None-Match.
  *
+ * Las transferencias van en paralelo (ver [forEachParallel]), pero lo descargado se fusiona de uno
+ * en uno y las fases mantienen su orden: primero se baja y se fusiona todo, y después se suben
+ * carpetas, adjuntos y notas.
+ *
  * Es un singleton para que la app y el WorkManager compartan el mismo cerrojo.
  */
 class SyncRepository private constructor(context: Context) {
@@ -104,11 +114,12 @@ class SyncRepository private constructor(context: Context) {
 
     @Volatile
     private var rerunRequested = false
-    private var warnings = 0
+    private val warnings = AtomicInteger()
     private var protectedNotes = 0
     private var rollbacks = 0
     /** `rev` más alto conocido de cada fichero (bóveda v3), cargado al empezar cada ronda. */
-    private val knownRevs = HashMap<String, Long>()
+    private val knownRevs = ConcurrentHashMap<String, Long>()
+    @Volatile
     private var revsDirty = false
 
     companion object {
@@ -328,7 +339,7 @@ class SyncRepository private constructor(context: Context) {
 
         try {
             val client = createClient(credentials)
-            warnings = 0
+            warnings.set(0)
             protectedNotes = 0
             rollbacks = 0
             var rounds = 0
@@ -340,7 +351,7 @@ class SyncRepository private constructor(context: Context) {
 
             val now = System.currentTimeMillis()
             authPreferences.setLastSync(now)
-            _syncState.value = SyncState.Success(now, warnings, protectedNotes, rollbacks)
+            _syncState.value = SyncState.Success(now, warnings.get(), protectedNotes, rollbacks)
             Result.success(Unit)
         } catch (e: Exception) {
             Log.w(TAG, "synchronize", e)
@@ -400,8 +411,12 @@ class SyncRepository private constructor(context: Context) {
 
     private suspend fun runRound(client: WebDavClient, ring: Keyring) {
         _syncState.value = SyncState.Syncing(SyncStage.CONNECTING)
-        client.ensureRootFolder()
-        val (current, restored) = vault.verifyRemoteKey(client, ring)
+        // El listado y la clave se piden a la vez; el listado crea la carpeta si no existe.
+        val (listing, keyInfo) = coroutineScope {
+            val key = async { vault.downloadKeyInfo(client) }
+            client.listOrCreateRoot() to key.await()
+        }
+        val (current, restored) = vault.verifyRemoteKey(client, ring, keyInfo)
         @Suppress("NAME_SHADOWING") val ring = current
         if (restored) {
             // La bóveda se ha restaurado en una carpeta vacía o incompleta: se vuelve a subir
@@ -415,7 +430,7 @@ class SyncRepository private constructor(context: Context) {
             }
         }
 
-        val remote = client.listRemoteFiles().associateBy { it.name }
+        val remote = (if (restored) client.listRemoteFiles() else listing).associateBy { it.name }
         if (ring.isV3) readManifest(client, ring, remote[Manifest.FILE_NAME])
 
         _syncState.value = SyncState.Syncing(SyncStage.DOWNLOADING)
@@ -429,7 +444,7 @@ class SyncRepository private constructor(context: Context) {
         pushAttachments(client, ring)
         pushNotes(client, ring, remote)
 
-        if (reencrypting && !rerunRequested && warnings == 0) {
+        if (reencrypting && !rerunRequested && warnings.get() == 0) {
             authPreferences.setReencryptPending(false)
         }
         if (ring.isV3) writeManifest(client, ring, remote[Manifest.FILE_NAME])
@@ -485,6 +500,7 @@ class SyncRepository private constructor(context: Context) {
         return false
     }
 
+    @Synchronized
     private fun seenRev(ring: Keyring, name: String, rev: Long) {
         if (!ring.isV3 || rev <= (knownRevs[name] ?: 0L)) return
         knownRevs[name] = rev
@@ -520,44 +536,18 @@ class SyncRepository private constructor(context: Context) {
         val remoteFolders = idsWithPrefix(remote, FOLDER_PREFIX, JSON_EXT)
         val knownTombstones = tombstoneDao.getAll().associate { it.fileName to it.etag }
 
-        for ((id, meta) in remoteFolders) {
-            val local = folderDao.getFolderById(id)
-            if (local?.remoteEtag != null && local.remoteEtag == meta.etag) continue
-            if (local == null && meta.etag != null && knownTombstones[meta.name] == meta.etag) continue
+        val localEtags = folderDao.getAll().associate { it.id to it.remoteEtag }
+        val changed = remoteFolders.filter { (id, meta) ->
+            if (id in localEtags) localEtags[id] == null || localEtags[id] != meta.etag
+            else meta.etag == null || knownTombstones[meta.name] != meta.etag
+        }
 
+        // Se descargan varias a la vez, pero se fusionan de una en una.
+        val mergeLock = Mutex()
+        forEachParallel(changed.entries, PARALLEL_DOWNLOADS) { (id, meta) ->
             val record = downloadRecord(meta.name) { RemoteCodec.decodeFolder(client.downloadText(meta.name), id, ring) }
-                ?: continue
-            val folderRev = revOf(record)
-            if (isRollback(ring, meta.name, folderRev)) {
-                // No se aplica: si la carpeta existe aquí, se vuelve a subir encima.
-                if (local != null) {
-                    folderDao.setRemoteEtag(id, meta.etag)
-                    folderDao.updateSyncStatus(id, SyncStatus.PENDING_UPLOAD)
-                }
-                continue
-            }
-            seenRev(ring, meta.name, folderRev)
-
-            if (record is RemoteRecord.Tombstone) tombstoneDao.upsert(RemoteTombstoneEntity(meta.name, meta.etag))
-
-            database.withTransaction {
-                val current = folderDao.getFolderById(id)
-                val action = if (record is RemoteRecord.Live && record.legacy) {
-                    SyncMerger.resolveLegacyFolder(current, record.entity, meta.etag)
-                } else {
-                    SyncMerger.resolveFolder(current, record, meta.etag)
-                }
-                when (action) {
-                    is MergeAction.SaveRemote -> folderDao.upsertFolder(action.entity)
-                    is MergeAction.KeepLocal -> folderDao.setRemoteEtag(id, action.etag)
-                    is MergeAction.Reupload -> {
-                        folderDao.setRemoteEtag(id, action.etag)
-                        folderDao.updateSyncStatus(id, SyncStatus.PENDING_UPLOAD)
-                    }
-                    MergeAction.DeleteLocal, is MergeAction.TrashLocal -> deleteFolderAndDetachInTx(id)
-                    else -> Unit
-                }
-            }
+                ?: return@forEachParallel
+            mergeLock.withLock { mergeFolder(ring, id, meta, record) }
         }
 
         for (local in folderDao.getAll()) {
@@ -572,6 +562,41 @@ class SyncRepository private constructor(context: Context) {
                     folderDao.updateSyncStatus(local.id, SyncStatus.PENDING_UPLOAD)
                 }
                 MissingRemoteAction.NOTHING, MissingRemoteAction.TRASH_AND_REUPLOAD -> Unit
+            }
+        }
+    }
+
+    private suspend fun mergeFolder(ring: Keyring, id: String, meta: RemoteFileMeta, record: RemoteRecord<FolderEntity>) {
+        val folderRev = revOf(record)
+        if (isRollback(ring, meta.name, folderRev)) {
+            val local = folderDao.getFolderById(id)
+            // No se aplica: si la carpeta existe aquí, se vuelve a subir encima.
+            if (local != null) {
+                folderDao.setRemoteEtag(id, meta.etag)
+                folderDao.updateSyncStatus(id, SyncStatus.PENDING_UPLOAD)
+            }
+            return
+        }
+        seenRev(ring, meta.name, folderRev)
+
+        if (record is RemoteRecord.Tombstone) tombstoneDao.upsert(RemoteTombstoneEntity(meta.name, meta.etag))
+
+        database.withTransaction {
+            val current = folderDao.getFolderById(id)
+            val action = if (record is RemoteRecord.Live && record.legacy) {
+                SyncMerger.resolveLegacyFolder(current, record.entity, meta.etag)
+            } else {
+                SyncMerger.resolveFolder(current, record, meta.etag)
+            }
+            when (action) {
+                is MergeAction.SaveRemote -> folderDao.upsertFolder(action.entity)
+                is MergeAction.KeepLocal -> folderDao.setRemoteEtag(id, action.etag)
+                is MergeAction.Reupload -> {
+                    folderDao.setRemoteEtag(id, action.etag)
+                    folderDao.updateSyncStatus(id, SyncStatus.PENDING_UPLOAD)
+                }
+                MergeAction.DeleteLocal, is MergeAction.TrashLocal -> deleteFolderAndDetachInTx(id)
+                else -> Unit
             }
         }
     }
@@ -599,46 +624,18 @@ class SyncRepository private constructor(context: Context) {
         // Retiradas de notas visibles: se aplican al final, y solo si no son un borrado en bloque.
         val pendingRemovals = mutableListOf<PendingRemoval>()
 
-        for ((id, meta) in remoteNotes) {
-            val local = noteDao.getNoteById(id)
-            if (local?.remoteEtag != null && local.remoteEtag == meta.etag) continue
-            if (local == null && meta.etag != null && knownTombstones[meta.name] == meta.etag) continue
+        val localEtags = noteDao.getEtags().associate { it.id to it.remoteEtag }
+        val changed = remoteNotes.filter { (id, meta) ->
+            if (id in localEtags) localEtags[id] == null || localEtags[id] != meta.etag
+            else meta.etag == null || knownTombstones[meta.name] != meta.etag
+        }
 
+        // Se descargan varias a la vez, pero se fusionan de una en una.
+        val mergeLock = Mutex()
+        forEachParallel(changed.entries, PARALLEL_DOWNLOADS) { (id, meta) ->
             val record = downloadRecord(meta.name) { RemoteCodec.decodeNote(client.downloadText(meta.name), id, ring) }
-                ?: continue
-            val noteRev = revOf(record)
-            if (isRollback(ring, meta.name, noteRev)) {
-                // No se aplica: si la nota existe aquí, se vuelve a subir encima de la versión vieja.
-                if (local != null && local.syncStatus != SyncStatus.PENDING_DELETE) {
-                    noteDao.setRemoteEtag(id, meta.etag)
-                    noteDao.updateSyncStatus(id, SyncStatus.PENDING_UPLOAD)
-                }
-                continue
-            }
-            seenRev(ring, meta.name, noteRev)
-
-            if (record is RemoteRecord.Tombstone) tombstoneDao.upsert(RemoteTombstoneEntity(meta.name, meta.etag))
-
-            database.withTransaction {
-                val current = noteDao.getNoteById(id)
-                if (record is RemoteRecord.Live && record.legacy) {
-                    // Formato v1 sin autenticar: nunca sustituye ni retira una nota local.
-                    applyNoteAction(
-                        id,
-                        SyncMerger.resolveLegacyNote(current, record.entity, meta.etag, { UUID.randomUUID().toString() }, conflictSuffix, untitled)
-                    )
-                    return@withTransaction
-                }
-                val base = historyDao.getBase(id)
-                val action = SyncMerger.resolveNote(current, record, meta.etag, { UUID.randomUUID().toString() }, conflictSuffix, untitled, base)
-                // Lo que hay ahora en el servidor es la nueva versión común para futuras fusiones.
-                if (record is RemoteRecord.Live) historyDao.upsertBase(NoteSyncBaseEntity(id, record.entity.title, record.entity.content))
-                if (current != null && !current.isDeleted && (action is MergeAction.DeleteLocal || action is MergeAction.TrashLocal)) {
-                    pendingRemovals += PendingRemoval.Tombstone(id, record, meta.etag)
-                } else {
-                    applyNoteAction(id, action)
-                }
-            }
+                ?: return@forEachParallel
+            mergeLock.withLock { mergeNote(ring, id, meta, record, pendingRemovals, conflictSuffix, untitled) }
         }
 
         for (local in noteDao.getAll()) {
@@ -691,6 +688,51 @@ class SyncRepository private constructor(context: Context) {
         }
     }
 
+    private suspend fun mergeNote(
+        ring: Keyring,
+        id: String,
+        meta: RemoteFileMeta,
+        record: RemoteRecord<NoteEntity>,
+        pendingRemovals: MutableList<PendingRemoval>,
+        conflictSuffix: String,
+        untitled: String
+    ) {
+        val noteRev = revOf(record)
+        if (isRollback(ring, meta.name, noteRev)) {
+            val local = noteDao.getNoteById(id)
+            // No se aplica: si la nota existe aquí, se vuelve a subir encima de la versión vieja.
+            if (local != null && local.syncStatus != SyncStatus.PENDING_DELETE) {
+                noteDao.setRemoteEtag(id, meta.etag)
+                noteDao.updateSyncStatus(id, SyncStatus.PENDING_UPLOAD)
+            }
+            return
+        }
+        seenRev(ring, meta.name, noteRev)
+
+        if (record is RemoteRecord.Tombstone) tombstoneDao.upsert(RemoteTombstoneEntity(meta.name, meta.etag))
+
+        database.withTransaction {
+            val current = noteDao.getNoteById(id)
+            if (record is RemoteRecord.Live && record.legacy) {
+                // Formato v1 sin autenticar: nunca sustituye ni retira una nota local.
+                applyNoteAction(
+                    id,
+                    SyncMerger.resolveLegacyNote(current, record.entity, meta.etag, { UUID.randomUUID().toString() }, conflictSuffix, untitled)
+                )
+                return@withTransaction
+            }
+            val base = historyDao.getBase(id)
+            val action = SyncMerger.resolveNote(current, record, meta.etag, { UUID.randomUUID().toString() }, conflictSuffix, untitled, base)
+            // Lo que hay ahora en el servidor es la nueva versión común para futuras fusiones.
+            if (record is RemoteRecord.Live) historyDao.upsertBase(NoteSyncBaseEntity(id, record.entity.title, record.entity.content))
+            if (current != null && !current.isDeleted && (action is MergeAction.DeleteLocal || action is MergeAction.TrashLocal)) {
+                pendingRemovals += PendingRemoval.Tombstone(id, record, meta.etag)
+            } else {
+                applyNoteAction(id, action)
+            }
+        }
+    }
+
     /** Nota visible que el servidor quiere retirar; se decide al final de [pullNotes]. */
     private sealed interface PendingRemoval {
         val id: String
@@ -737,11 +779,11 @@ class SyncRepository private constructor(context: Context) {
     } catch (e: WebDavException) {
         if (e.code == 404) null else throw e
     } catch (e: GeneralSecurityException) {
-        Log.w(TAG, "No se pudo descifrar $name", e); warnings++; null
+        Log.w(TAG, "No se pudo descifrar $name", e); warnings.incrementAndGet(); null
     } catch (e: JSONException) {
-        Log.w(TAG, "JSON no válido en $name", e); warnings++; null
+        Log.w(TAG, "JSON no válido en $name", e); warnings.incrementAndGet(); null
     } catch (e: IllegalArgumentException) {
-        Log.w(TAG, "Fichero no válido $name", e); warnings++; null
+        Log.w(TAG, "Fichero no válido $name", e); warnings.incrementAndGet(); null
     }
 
     private suspend fun downloadMissingAttachments(
@@ -753,11 +795,11 @@ class SyncRepository private constructor(context: Context) {
         val referenced = contents.flatMapTo(mutableSetOf()) { AttachmentStore.referencedIds(it) }
         // Los ficheros (no imágenes) llevan su nombre en el enlace: de ahí sale su tipo.
         val fileNames = HashMap<String, String>().apply { contents.forEach { putAll(AttachmentStore.fileNames(it)) } }
-        for (id in referenced) {
-            if (attachmentStore.exists(id)) continue
+        val missing = referenced.filter { !attachmentStore.exists(it) && attachmentFile(it) in remote }
+        forEachParallel(missing, PARALLEL_ATTACHMENTS) { id ->
             val name = attachmentFile(id)
-            if (name !in remote) continue
-            val bytes = downloadRecord(name) { RemoteCodec.decryptAttachment(client.download(name), id, ring) } ?: continue
+            val bytes = downloadRecord(name) { RemoteCodec.decryptAttachment(client.download(name), id, ring) }
+                ?: return@forEachParallel
             attachmentStore.write(id, bytes)
             attachmentDao.upsert(
                 AttachmentEntity(
@@ -776,26 +818,26 @@ class SyncRepository private constructor(context: Context) {
     // ------------------------------------------------------------------
 
     private suspend fun pushFolders(client: WebDavClient, ring: Keyring, remote: Map<String, RemoteFileMeta>) {
-        for (folder in folderDao.getFoldersBySyncStatus(SyncStatus.PENDING_UPLOAD)) {
+        uploadEach(folderDao.getFoldersBySyncStatus(SyncStatus.PENDING_UPLOAD)) { folder ->
             val name = folderFile(folder.id)
             val rev = nextRev(name)
-            val etag = putGuarded(client, name, RemoteCodec.encodeFolder(folder, ring, rev), folder.remoteEtag) ?: continue
+            val etag = putGuarded(client, name, RemoteCodec.encodeFolder(folder, ring, rev), folder.remoteEtag) ?: return@uploadEach
             seenRev(ring, name, rev)
             if (folderDao.markSynced(folder.id, folder.updatedAt, etag.value) == 0) {
                 folderDao.setRemoteEtag(folder.id, etag.value)
             }
         }
 
-        for (folder in folderDao.getFoldersBySyncStatus(SyncStatus.PENDING_DELETE)) {
+        uploadEach(folderDao.getFoldersBySyncStatus(SyncStatus.PENDING_DELETE)) { folder ->
             val name = folderFile(folder.id)
             val knownEtag = folder.remoteEtag ?: remote[name]?.etag
             if (knownEtag == null) {
                 folderDao.deletePermanently(folder.id)
-                continue
+                return@uploadEach
             }
             val rev = nextRev(name)
             val etag = putGuarded(client, name, RemoteCodec.encodeTombstone(RemoteCodec.TYPE_FOLDER, folder.id, folder.updatedAt, ring, rev), knownEtag)
-                ?: continue
+                ?: return@uploadEach
             seenRev(ring, name, rev)
             tombstoneDao.upsert(RemoteTombstoneEntity(name, etag.value))
             folderDao.deletePermanently(folder.id)
@@ -803,10 +845,10 @@ class SyncRepository private constructor(context: Context) {
     }
 
     private suspend fun pushAttachments(client: WebDavClient, ring: Keyring) {
-        for (attachment in attachmentDao.getPendingUpload()) {
+        uploadEach(attachmentDao.getPendingUpload(), PARALLEL_ATTACHMENTS) { attachment ->
             if (!attachmentStore.exists(attachment.id)) {
                 attachmentDao.delete(attachment.id)
-                continue
+                return@uploadEach
             }
             val encrypted = RemoteCodec.encryptAttachment(attachmentStore.read(attachment.id), attachment.id, ring)
             try {
@@ -820,10 +862,10 @@ class SyncRepository private constructor(context: Context) {
     }
 
     private suspend fun pushNotes(client: WebDavClient, ring: Keyring, remote: Map<String, RemoteFileMeta>) {
-        for (note in noteDao.getNotesBySyncStatus(SyncStatus.PENDING_UPLOAD)) {
+        uploadEach(noteDao.getNotesBySyncStatus(SyncStatus.PENDING_UPLOAD)) { note ->
             val name = noteFile(note.id)
             val rev = nextRev(name)
-            val etag = putGuarded(client, name, RemoteCodec.encodeNote(note, ring, rev), note.remoteEtag) ?: continue
+            val etag = putGuarded(client, name, RemoteCodec.encodeNote(note, ring, rev), note.remoteEtag) ?: return@uploadEach
             seenRev(ring, name, rev)
             historyDao.upsertBase(NoteSyncBaseEntity(note.id, note.title, note.content))
             if (noteDao.markSynced(note.id, note.updatedAt, etag.value) == 0) {
@@ -832,16 +874,16 @@ class SyncRepository private constructor(context: Context) {
             }
         }
 
-        for (note in noteDao.getNotesBySyncStatus(SyncStatus.PENDING_DELETE)) {
+        uploadEach(noteDao.getNotesBySyncStatus(SyncStatus.PENDING_DELETE)) { note ->
             val name = noteFile(note.id)
             val knownEtag = note.remoteEtag ?: remote[name]?.etag
             if (knownEtag == null) {
                 noteDao.deletePermanently(note.id)
-                continue
+                return@uploadEach
             }
             val rev = nextRev(name)
             val etag = putGuarded(client, name, RemoteCodec.encodeTombstone(RemoteCodec.TYPE_NOTE, note.id, note.updatedAt, ring, rev), knownEtag)
-                ?: continue
+                ?: return@uploadEach
             seenRev(ring, name, rev)
             tombstoneDao.upsert(RemoteTombstoneEntity(name, etag.value))
             noteDao.deletePermanently(note.id)
@@ -857,6 +899,13 @@ class SyncRepository private constructor(context: Context) {
         if (note.title.isBlank() && note.content.isBlank()) return
         historyDao.insertRevision(NoteRevisionEntity(noteId = note.id, title = note.title, content = note.content, reason = reason.key))
     }
+
+    /**
+     * Sube [items] en paralelo. Una subida empezada no se cancela a medias: si el servidor la
+     * acepta hay que anotar su ETag, o la siguiente ronda la tomaría por un cambio ajeno.
+     */
+    private suspend fun <T> uploadEach(items: List<T>, workers: Int = PARALLEL_UPLOADS, block: suspend (T) -> Unit) =
+        forEachParallel(items, workers) { item -> withContext(NonCancellable) { block(item) } }
 
     private class Etag(val value: String?)
 
@@ -919,7 +968,7 @@ class SyncRepository private constructor(context: Context) {
             localIds += attachment.id
             if (attachment.id !in referenced && attachment.createdAt < threshold) {
                 val remoteName = attachmentFile(attachment.id)
-                if (remote.containsKey(remoteName) && warnings == 0) {
+                if (remote.containsKey(remoteName) && warnings.get() == 0) {
                     try {
                         client.delete(remoteName)
                     } catch (e: CancellationException) {
@@ -933,7 +982,7 @@ class SyncRepository private constructor(context: Context) {
                 attachmentDao.delete(attachment.id)
             }
         }
-        if (warnings == 0) {
+        if (warnings.get() == 0) {
             for (meta in remote.values) {
                 if (!meta.name.startsWith(ATTACHMENT_PREFIX) || !meta.name.endsWith(BIN_EXT)) continue
                 val id = meta.name.removePrefix(ATTACHMENT_PREFIX).removeSuffix(BIN_EXT)

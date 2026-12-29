@@ -8,6 +8,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URI
@@ -51,6 +52,8 @@ object HttpClientProvider {
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
+            // Conexiones abiertas para las transferencias en paralelo (con HTTP/2 basta una).
+            .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .sslSocketFactory(sslContext.socketFactory, trustManager)
             .build()
     }

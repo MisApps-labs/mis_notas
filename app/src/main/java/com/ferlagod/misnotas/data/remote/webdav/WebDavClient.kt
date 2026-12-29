@@ -7,6 +7,8 @@ package com.ferlagod.misnotas.data.remote.webdav
 import android.util.Xml
 import com.ferlagod.misnotas.data.local.pref.ServerUrl
 import com.ferlagod.misnotas.data.remote.http.HttpClientProvider
+import com.ferlagod.misnotas.data.sync.PARALLEL_DOWNLOADS
+import com.ferlagod.misnotas.data.sync.forEachParallel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -21,6 +23,7 @@ import java.io.StringReader
 import java.net.URLDecoder
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Cliente WebDAV mínimo (RFC 4918) para Nextcloud, ownCloud y cualquier servidor WebDAV.
@@ -181,6 +184,15 @@ class WebDavClient(
         }
     }
 
+    /** Como [listRemoteFiles], pero crea la carpeta raíz si aún no existe. */
+    suspend fun listOrCreateRoot(): List<RemoteFileMeta> = try {
+        listRemoteFiles()
+    } catch (e: WebDavException) {
+        if (e.code != 404) throw e
+        ensureRootFolder()
+        listRemoteFiles()
+    }
+
     /** Lista los ficheros (no directorios) del directorio raíz con PROPFIND Depth: 1. */
     suspend fun listRemoteFiles(): List<RemoteFileMeta> = withContext(Dispatchers.IO) {
         val request = baseRequest(rootUrl)
@@ -219,33 +231,43 @@ class WebDavClient(
      */
     suspend fun listRecursive(includeHidden: Set<String> = emptySet(), maxDepth: Int = 8): List<RemoteFileMeta> = withContext(Dispatchers.IO) {
         val out = mutableListOf<RemoteFileMeta>()
-        val queue = ArrayDeque(listOf("" to 0))
-        while (queue.isNotEmpty()) {
-            val (dir, depth) = queue.removeFirst()
-            val url = if (dir.isEmpty()) rootUrl else fileUrl(dir) + "/"
-            val request = baseRequest(url)
-                .method("PROPFIND", PROPFIND_XML_BODY.toRequestBody(XML_MEDIA_TYPE))
-                .header("Depth", "1")
-                .build()
-            val xml = okHttpClient.newCall(request).execute().use { response ->
-                response.throwIfAuthError()
-                if (!response.isSuccessful) throw WebDavException(response.code, "Error al listar $dir (${response.code})")
-                response.body?.string().orEmpty()
-            }
-            for (meta in parsePropfindResponse(xml, includeDirectories = true)) {
+        var level = listOf("")
+        var depth = 0
+        while (level.isNotEmpty()) {
+            // Las carpetas de un mismo nivel se listan a la vez.
+            val listings = ConcurrentHashMap<String, List<RemoteFileMeta>>()
+            forEachParallel(level, PARALLEL_DOWNLOADS) { listings[it] = listDirectory(it) }
+            val next = mutableListOf<String>()
+            for (dir in level) for (meta in listings.getValue(dir)) {
                 // Algunos servidores devuelven el href como URL completa.
                 val path = meta.path.replace(Regex("^https?://[^/]+"), "")
                 val rel = path.removePrefix(rootPath).trim('/')
                 if (rel.isEmpty() || rel == dir) continue
                 if (meta.isDirectory) {
                     val last = rel.substringAfterLast('/')
-                    if (depth + 1 < maxDepth && (!last.startsWith(".") || last in includeHidden)) queue += rel to depth + 1
+                    if (depth + 1 < maxDepth && (!last.startsWith(".") || last in includeHidden)) next += rel
                 } else {
                     out += meta.copy(name = rel)
                 }
             }
+            level = next
+            depth++
         }
         out
+    }
+
+    private suspend fun listDirectory(dir: String): List<RemoteFileMeta> = withContext(Dispatchers.IO) {
+        val url = if (dir.isEmpty()) rootUrl else fileUrl(dir) + "/"
+        val request = baseRequest(url)
+            .method("PROPFIND", PROPFIND_XML_BODY.toRequestBody(XML_MEDIA_TYPE))
+            .header("Depth", "1")
+            .build()
+        val xml = okHttpClient.newCall(request).execute().use { response ->
+            response.throwIfAuthError()
+            if (!response.isSuccessful) throw WebDavException(response.code, "Error al listar $dir (${response.code})")
+            response.body?.string().orEmpty()
+        }
+        parsePropfindResponse(xml, includeDirectories = true)
     }
 
     /** Crea [relativeDir] y las carpetas que falten por encima (MKCOL). */
