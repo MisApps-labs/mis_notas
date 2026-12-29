@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -223,7 +225,7 @@ fun rememberImageModel(source: String): Any? {
 }
 
 /**
- * Renderizador de Markdown nativo para el modo lectura.
+ * Renderizador de Markdown nativo para el modo lectura. El texto se puede seleccionar y copiar.
  */
 @Composable
 fun MarkdownReader(
@@ -236,7 +238,7 @@ fun MarkdownReader(
     /** Pulsación en un enlace `[[nota]]`: recibe el título de destino. */
     onOpenNoteLink: ((String) -> Unit)? = null,
     /**
-     * Acción sobre una tarea (menú de pulsación larga o arrastre por el asa). Devuelve la línea
+     * Acción sobre una tarea (menú al tocar el asa, o arrastre por ella). Devuelve la línea
      * donde queda la tarea tras moverla, o null si no se movió. Sin ella no hay menú ni asa.
      */
     onTaskAction: ((TaskAction, lineIndex: Int) -> Int?)? = null
@@ -273,6 +275,7 @@ fun MarkdownReader(
     }
 
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides uriHandler) {
+    SelectionContainer {
     Column(modifier = Modifier.fillMaxWidth()) {
         for (block in blocks) {
             when (block) {
@@ -325,15 +328,8 @@ fun MarkdownReader(
                                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
                             } else Modifier
                         )
-                        .combinedClickable(
-                            onClick = { onToggleChecklist(block.lineIndex) },
-                            onLongClick = if (onTaskAction != null) {
-                                {
-                                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                    taskMenuLine = block.lineIndex
-                                }
-                            } else null
-                        )
+                        // La pulsación larga queda libre para seleccionar texto; el menú se abre desde el asa.
+                        .clickable { onToggleChecklist(block.lineIndex) }
                         .padding(start = (block.indent * 20).dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -366,7 +362,7 @@ fun MarkdownReader(
                                 }
                             )
                         }
-                        // Asa para arrastrar la tarea (con sus subtareas) arriba o abajo.
+                        // Asa: al tocarla abre el menú; al arrastrarla mueve la tarea con sus subtareas.
                         val rowLine by androidx.compose.runtime.rememberUpdatedState(block.lineIndex)
                         Icon(
                             imageVector = androidx.compose.material.icons.Icons.Rounded.DragIndicator,
@@ -374,6 +370,7 @@ fun MarkdownReader(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier
                                 .size(36.dp)
+                                .clickable { taskMenuLine = block.lineIndex }
                                 .padding(6.dp)
                                 .pointerInput(Unit) {
                                     val step = 40.dp.toPx()
@@ -461,6 +458,7 @@ fun MarkdownReader(
                 is MdBlock.Table -> MarkdownTable(block, linkColor)
             }
         }
+    }
     }
     }
 }
@@ -596,12 +594,15 @@ private fun ListRow(marker: String, indent: Int, markerColor: Color, content: @C
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.Top
     ) {
-        Text(
-            text = marker,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-            color = markerColor,
-            modifier = Modifier.padding(end = 8.dp)
-        )
+        // Fuera de la selección: al copiar quedaría suelto en una línea propia.
+        DisableSelection {
+            Text(
+                text = marker,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                color = markerColor,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+        }
         content()
     }
 }

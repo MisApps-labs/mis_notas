@@ -9,7 +9,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - Bloqueo por nota con huella, cara o PIN: en las listas solo se ve el título, no se busca por su contenido y el widget y los recordatorios no muestran su texto.
 - Búsquedas guardadas en el inicio (botón de marcador en la barra de búsqueda).
 - Orden manual: nueva opción «Manual» para colocar las notas arrastrándolas, y «Subir»/«Bajar» en el menú de cada carpeta. Se guarda en el dispositivo.
-- Tareas: asa para reordenarlas arrastrando (con sus subtareas), menú de pulsación larga (subir, bajar, duplicar, convertir en texto, eliminar) y «Mover las marcadas al final».
+- Tareas: asa para reordenarlas arrastrando (con sus subtareas), menú (subir, bajar, duplicar, convertir en texto, eliminar) y «Mover las marcadas al final».
 - Botones de sangría en la barra de formato para anidar subtareas y sublistas.
 - Autocompletado al escribir `[[` (notas) y `#` (etiquetas).
 - Buscar y reemplazar dentro de la nota.
@@ -19,6 +19,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - Widget de una sola nota, con tareas que se marcan desde la pantalla de inicio.
 - Recordatorios que se repiten cada día, semana, mes o año.
 - Exportar una nota a Markdown (.md) o a PDF.
+- Seleccionar y copiar texto en modo lectura (y en el historial de versiones) con una pulsación larga, sin pasar a editar.
+
+### Cambiado
+- Sincronización más rápida: las notas, carpetas y adjuntos se descargan y se suben varios a la vez, y comprobar que no hay cambios necesita menos peticiones. La fusión y la detección de conflictos no cambian; si el servidor se satura, se sigue de uno en uno.
+- El menú de una tarea (subir, bajar, duplicar…) se abre tocando su asa; la pulsación larga sirve ahora para seleccionar texto.
 
 ### Corregido
 - Cambiar de cuenta de Nextcloud fallaba con «No se encuentra el nombre del servidor»: al pegar la dirección nueva junto a la que ya había en el campo se formaba un servidor inexistente (ahora la sustituye), y tras iniciar sesión en el navegador se usaba el nombre que da el servidor, que puede ser interno. El error indica ahora qué servidor se ha buscado.
